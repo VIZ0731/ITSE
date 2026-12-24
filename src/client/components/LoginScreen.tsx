@@ -30,27 +30,11 @@ export function LoginScreen({ onLogin }: Props) {
   }
 
   return (
-    <main className="login-layout">
-      <section className="login-intro" aria-labelledby="welcome-title">
-        <p className="eyebrow">Introduction to Software Engineering • Course demo</p>
-        <h1 id="welcome-title">A quieter place to study.</h1>
-        <p className="lede">
-          Find a room on campus, reserve the hours you need, and manage your own bookings in one place.
-        </p>
-        <div className="login-art" aria-hidden="true">
-          <span className="art-orbit orbit-one" />
-          <span className="art-orbit orbit-two" />
-          <span className="art-dot dot-one" />
-          <span className="art-dot dot-two" />
-          <span className="art-door" />
-        </div>
-        <p className="fine-print">Local course demo. Not connected to a university identity provider.</p>
-      </section>
-
-      <section className="login-panel" aria-labelledby="signin-title">
-        <p className="brand-mark"><span aria-hidden="true">◒</span> Campus Rooms</p>
-        <h2 id="signin-title">Welcome back</h2>
-        <p className="muted">Sign in with a demo student account to book a room.</p>
+    <main className="login-page">
+      <section className="login-card" aria-labelledby="signin-title">
+        <p className="brand">Campus Rooms</p>
+        <h1 id="signin-title">Welcome back</h1>
+        <p className="muted">Sign in to book a study room.</p>
         <form onSubmit={handleSubmit} noValidate>
           <label htmlFor="login-email">Email</label>
           <input
@@ -80,11 +64,11 @@ export function LoginScreen({ onLogin }: Props) {
           </button>
         </form>
         <aside className="demo-note" aria-label="Demo accounts">
-          <strong>Course demo accounts</strong>
-          <p>Use either student below. Both share the sample password.</p>
-          <code>alice@demo.itse.test</code>
-          <code>bob@demo.itse.test</code>
-          <p>Password: <code>DemoPass123!</code></p>
+          <p><strong>Demo accounts</strong></p>
+          <p>Alice: <code>alice@demo.itse.test</code></p>
+          <p>Bob: <code>bob@demo.itse.test</code></p>
+          <p>Password for both: <code>DemoPass123!</code></p>
+          <p>This is a local course demo, not a university identity provider.</p>
         </aside>
       </section>
     </main>

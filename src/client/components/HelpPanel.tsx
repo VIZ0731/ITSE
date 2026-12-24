@@ -1,30 +1,17 @@
 export function HelpPanel() {
   return (
     <section aria-labelledby="help-title" className="help-section">
-      <p className="eyebrow">Using Campus Rooms</p>
-      <h2 id="help-title">A simple guide</h2>
-      <div className="help-grid">
-        <article className="help-card">
-          <span className="help-number">1</span>
-          <h3>Pick a room</h3>
-          <p>Open Rooms to compare the active demonstration rooms and their capacities, then choose Reserve this room.</p>
-        </article>
-        <article className="help-card">
-          <span className="help-number">2</span>
-          <h3>Choose your hours</h3>
-          <p>Pick a date and start and end times in Oslo time. The end must be later than the start, and the session cannot begin in the past.</p>
-        </article>
-        <article className="help-card">
-          <span className="help-number">3</span>
-          <h3>Manage your bookings</h3>
-          <p>My bookings shows only your records. Cancelling keeps the record with a Cancelled badge and releases the slot for a new reservation.</p>
-        </article>
+      <h2 id="help-title">Help</h2>
+      <p className="section-lead">How room booking works in this demo.</p>
+      <div className="help-content">
+        <h3>Booking a room</h3>
+        <p>Open Rooms to see the rooms you can book. Select a room, then enter a date and a start and end time. All times are Oslo time and the booking must start in the future.</p>
+        <h3>Cancelling a booking</h3>
+        <p>My bookings shows the reservations for your account. Select Cancel booking and confirm to release the time slot. The booking stays in your history marked as cancelled.</p>
+        <h3>Overlapping times</h3>
+        <p>Two active bookings cannot use the same room at the same time. Back-to-back bookings are allowed. For example, a booking ending at 11:00 does not block another one starting at 11:00.</p>
+        <p className="help-note">This is a local course demo. It is not connected to the university's room or login systems.</p>
       </div>
-      <aside className="help-note">
-        <h3>About overlapping bookings</h3>
-        <p>Two active bookings for the same room may touch at an endpoint (10:00–11:00 and 11:00–12:00 are allowed), but they cannot share actual time. The database checks this rule, including when two requests arrive together.</p>
-        <p>Cancelled bookings do not block a room. This project is a local course demonstration, not a production university service.</p>
-      </aside>
     </section>
   );
 }

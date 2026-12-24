@@ -34,7 +34,7 @@ export function BookingForm({ rooms, initialRoomId, onBooked }: Props) {
     const startsAt = osloDateTimeToIso(date, startTime);
     const endsAt = osloDateTimeToIso(date, endTime);
     if (!roomId || !startsAt || !endsAt) {
-      setError('Choose a room, date, start time, and end time.');
+        setError('Choose a room, date, start time and end time.');
       return;
     }
     if (DateTime.fromISO(endsAt).toMillis() <= DateTime.fromISO(startsAt).toMillis()) {
@@ -51,7 +51,7 @@ export function BookingForm({ rooms, initialRoomId, onBooked }: Props) {
       onBooked(result.booking);
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'booking_overlap') {
-        setError('That time overlaps an existing booking. Your entries are unchanged — choose another time or room.');
+        setError('That time overlaps an existing booking. Your entries are unchanged. Choose another time or room.');
       } else {
         setError(caught instanceof ApiError ? caught.message : 'Could not create the booking.');
       }
@@ -63,16 +63,15 @@ export function BookingForm({ rooms, initialRoomId, onBooked }: Props) {
   return (
     <section className="booking-panel" aria-labelledby="booking-title">
       <div>
-        <p className="eyebrow">Reserve a room</p>
         <h2 id="booking-title">Choose your time</h2>
-        <p className="section-lead">All times are local Oslo time (<abbr title="Central European Time / Central European Summer Time">Europe/Oslo</abbr>).</p>
+        <p className="section-lead">All times are in <abbr title="Central European Time / Central European Summer Time">Europe/Oslo</abbr>.</p>
       </div>
       <form onSubmit={handleSubmit} noValidate>
         <fieldset disabled={submitting}>
           <div className="field field-full">
             <label htmlFor="booking-room">Room</label>
             <select id="booking-room" value={roomId} onChange={(event) => setRoomId(event.target.value)} required>
-              {rooms.map((room) => <option key={room.id} value={room.id}>{room.name} · {room.capacity} seats</option>)}
+              {rooms.map((room) => <option key={room.id} value={room.id}>{room.name} - {room.capacity} seats</option>)}
             </select>
           </div>
           <div className="field field-wide">
@@ -94,7 +93,7 @@ export function BookingForm({ rooms, initialRoomId, onBooked }: Props) {
           <button className="button button-primary" type="submit" disabled={submitting}>
             {submitting ? 'Reserving…' : 'Confirm booking'}
           </button>
-          <p className="hint">Bookings are for one student. Overlapping active bookings in the same room are not allowed.</p>
+          <p className="hint">Each booking is for one student. A room cannot be booked twice for the same time.</p>
         </div>
       </form>
     </section>

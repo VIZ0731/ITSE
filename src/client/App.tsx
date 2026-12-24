@@ -8,10 +8,10 @@ import { RoomCatalogue } from './components/RoomCatalogue';
 
 type AuthState = { status: 'loading' } | { status: 'anonymous' } | { status: 'error'; message: string } | { status: 'authenticated'; student: Student };
 
-const NAV_ITEMS: Array<{ view: View; label: string; glyph: string }> = [
-  { view: 'rooms', label: 'Rooms', glyph: '⌂' },
-  { view: 'bookings', label: 'My bookings', glyph: '◷' },
-  { view: 'help', label: 'Help', glyph: '?' },
+const NAV_ITEMS: Array<{ view: View; label: string }> = [
+  { view: 'rooms', label: 'Rooms' },
+  { view: 'bookings', label: 'My bookings' },
+  { view: 'help', label: 'Help' },
 ];
 
 export default function App() {
@@ -32,10 +32,10 @@ export default function App() {
   }, [restoreSession]);
 
   if (auth.status === 'loading') {
-    return <main className="boot-screen"><span className="spinner" aria-hidden="true" /><p role="status">Opening Campus Rooms…</p></main>;
+    return <main className="boot-screen"><span className="spinner" aria-hidden="true" /><p role="status">Loading…</p></main>;
   }
   if (auth.status === 'error') {
-    return <main className="boot-screen"><h1>We could not open Campus Rooms</h1><p role="alert">{auth.message}</p><button className="button button-primary" type="button" onClick={() => void restoreSession()}>Try again</button></main>;
+    return <main className="boot-screen"><h1>Campus Rooms could not be opened</h1><p role="alert">{auth.message}</p><button className="button button-primary" type="button" onClick={() => void restoreSession()}>Try again</button></main>;
   }
   if (auth.status === 'anonymous') return <LoginScreen onLogin={(student) => setAuth({ status: 'authenticated', student })} />;
   return <Workspace student={auth.student} onSignedOut={() => setAuth({ status: 'anonymous' })} />;
@@ -101,25 +101,22 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
       <aside className="sidebar">
         <div className="sidebar-head">
           <a className="brand-mark brand-sidebar" href="#main-content" onClick={(event) => { event.preventDefault(); navigate('rooms'); }}>
-            <span aria-hidden="true">◒</span> Campus Rooms
+            Campus Rooms
           </a>
           <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}>
-            <span aria-hidden="true">☰</span> Menu
+            Menu
           </button>
         </div>
         <nav id="primary-navigation" className={'primary-nav' + (menuOpen ? ' nav-open' : '')} aria-label="Primary navigation">
-          <p className="nav-label">Workspace</p>
           {NAV_ITEMS.map((item) => (
             <button key={item.view} type="button" className={'nav-item' + (view === item.view ? ' nav-item-active' : '')} aria-current={view === item.view ? 'page' : undefined} onClick={() => navigate(item.view)}>
-              <span className="nav-glyph" aria-hidden="true">{item.glyph}</span>{item.label}
-              {item.view === 'bookings' && bookingRefreshKey > 0 && <span className="nav-dot" aria-hidden="true" />}
+              {item.label}
             </button>
           ))}
           <div className="sidebar-account">
-            <span className="avatar" aria-hidden="true">{student.fullName.slice(0, 1)}</span>
             <div>
               <p className="account-name">{student.fullName}</p>
-              <p className="account-role">Student · demo account</p>
+              <p className="account-email">{student.email}</p>
             </div>
           </div>
           {signOutError && <p className="signout-error" role="alert">{signOutError}</p>}
@@ -129,8 +126,7 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
 
       <div className="content-column">
         <header className="topbar">
-          <span className="demo-badge">Course demo</span>
-          <span className="topbar-note">Sample rooms and local student accounts</span>
+          <p>Demo data: sample rooms and local student accounts.</p>
         </header>
         <main id="main-content" className="main-content" tabIndex={-1}>
           {view === 'rooms' && (
@@ -144,7 +140,7 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
           {view === 'bookings' && <MyBookings refreshKey={bookingRefreshKey} />}
           {view === 'help' && <HelpPanel />}
         </main>
-        <footer className="site-footer"><p>Campus Rooms · Introduction to Software Engineering course project</p><p>{student.email}</p></footer>
+        <footer className="site-footer"><p>Campus Rooms - Introduction to Software Engineering course project</p><p>{student.email}</p></footer>
       </div>
     </div>
   );
