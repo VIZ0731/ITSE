@@ -1,41 +1,211 @@
-\# Booking API Contract (DEMO-4)
+# API contract
 
-\*\*Status\*\*: Proposed Design
+The Express API is JSON over HTTP. Requests with a body should send `Content-Type: application/json`; JSON bodies are limited to 32 KB. In production the API and SPA share an origin. Development uses the Vite `/api` proxy.
 
-\*\*Responsible Person\*\*: Wang Yajie
+## Authentication
 
-\*\*Last Update\*\*: 2026-09-23
+Login returns an opaque session cookie named `itse_session`:
 
-\*\*Related Task\*\*: DEMO-4 Define the room booking API contract
+```http
+Set-Cookie: itse_session=<64 hex characters>; Max-Age=28800; Path=/; HttpOnly; SameSite=Lax
+```
 
-\---
+`Secure` is added when `COOKIE_SECURE=true`. The browser sends the cookie automatically on same-origin requests when `fetch` uses `credentials: 'same-origin'`. The raw token is never returned in JSON. Logout clears it and deletes the server-side digest.
 
-\## 1. Purpose and Preconditions
+Protected endpoints require a valid, unexpired session:
 
-This contract aims to allow the front-end form (DEMO-6) and back-end storage (DEMO-5) to be developed in parallel based on a unified request and response template.
+| Method and path | Access |
+| --- | --- |
+| `GET /api/health` | Public |
+| `POST /api/auth/login` | Public |
+| `GET /api/auth/me` | Session |
+| `POST /api/auth/logout` | Session |
+| `GET /api/rooms` | Session |
+| `POST /api/bookings` | Session |
+| `GET /api/bookings/me` | Session |
+| `PATCH /api/bookings/:id/cancel` | Session; caller must own the booking |
 
-\- \*\*Endpoint\*\*: `POST /api/bookings`
+Missing, unknown, or expired sessions return `401 unauthenticated`.
 
-\- \*\*Preconditions\*\*: A student account must be logged in, and the target room must be in an "active" state.
+## Shared object shapes
 
-\- \*\*Request Header\*\*: `Content-Type: application/json`
-
-\- \*\*Identification\*\*: Student identity is automatically determined by the session; `studentId` \*\*cannot\*\* be written to the client as a request body field.
-
-\---
-
-\## 2. Request Example
+### Student
 
 ```json
-
 {
-
-"roomId": "room-a101",
-
-"startsAt": "2026-09-09T10:00:00Z",
-
-"endsAt": "2026-09-09T11:00:00Z"
-
+  "id": "11111111-1111-4111-8111-111111111111",
+  "email": "alice@demo.itse.test",
+  "fullName": "Alice Demo"
 }
+```
 
+The password hash is never serialized.
 
+### Room
+
+```json
+{
+  "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+  "name": "Fjord Study Room",
+  "capacity": 4,
+  "location": "Demo library, floor 1",
+  "isActive": true
+}
+```
+
+Rooms returned by the catalogue are always active. IDs for the other active rooms are `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2` (Birch Group Room, capacity 6) and `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3` (Aurora Meeting Room, capacity 8). The inactive archive room is never returned or bookable.
+
+### Booking
+
+```json
+{
+  "id": "b1fca670-3a71-4f8c-bfca-97e4bf260a02",
+  "roomId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+  "roomName": "Fjord Study Room",
+  "roomLocation": "Demo library, floor 1",
+  "studentId": "11111111-1111-4111-8111-111111111111",
+  "startsAt": "2030-01-16T09:00:00.000Z",
+  "endsAt": "2030-01-16T10:00:00.000Z",
+  "status": "active",
+  "createdAt": "2030-01-15T08:00:00.000Z",
+  "cancelledAt": null
+}
+```
+
+Example IDs are illustrative; IDs are generated per booking. Instant fields are UTC ISO strings. `status` is `active` or `cancelled`. `cancelledAt` is an instant only for cancelled history.
+
+### Error envelope
+
+```json
+{
+  "error": {
+    "code": "booking_overlap",
+    "message": "This room is already booked during that time."
+  }
+}
+```
+
+`code` is stable for clients to branch on. `message` is safe to display. Validation errors additionally contain `details`, an array of `{ "field": "...", "message": "..." }`.
+
+## Endpoints
+
+### `GET /api/health`
+
+No authentication or database mutation. Returns:
+
+```json
+{ "status": "ok" }
+```
+
+### `POST /api/auth/login`
+
+Request:
+
+```json
+{ "email": "alice@demo.itse.test", "password": "DemoPass123!" }
+```
+
+Email lookup is case-insensitive. Success is `200` with the cookie and `{ "student": { ... } }`. Missing or non-string fields return `400 validation_error`. An unknown email or wrong password both return `401 invalid_credentials` with a generic message and no cookie, avoiding account enumeration.
+
+### `GET /api/auth/me`
+
+Success is `200 { "student": { ... } }`. Used on page load to restore authentication. No valid session gives `401 unauthenticated`.
+
+### `POST /api/auth/logout`
+
+Deletes the current session row if present, clears the cookie, and returns `204` with no body. The frontend does not treat sign-out as complete until this request succeeds.
+
+### `GET /api/rooms`
+
+Returns active rooms in name order:
+
+```json
+{
+  "rooms": [
+    { "id": "...", "name": "Aurora Meeting Room", "capacity": 8, "location": "Demo student centre, floor 1", "isActive": true },
+    { "id": "...", "name": "Birch Group Room", "capacity": 6, "location": "Demo library, floor 2", "isActive": true },
+    { "id": "...", "name": "Fjord Study Room", "capacity": 4, "location": "Demo library, floor 1", "isActive": true }
+  ]
+}
+```
+
+### `POST /api/bookings`
+
+Request:
+
+```json
+{
+  "roomId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+  "startsAt": "2030-01-16T10:00:00+01:00",
+  "endsAt": "2030-01-16T11:00:00+01:00"
+}
+```
+
+The example expresses 10:00–11:00 Oslo winter time. Offsets are accepted; the server normalizes to UTC and returns `2030-01-16T09:00:00.000Z` through `10:00:00.000Z`. A local string without offset, such as `2030-01-16T10:00`, is invalid, as is a date-only string or numeric timestamp.
+
+Validation and conflict conditions:
+
+| Condition | Status | Code |
+| --- | --- | --- |
+| Missing body/fields, invalid types or UUID, timestamp without explicit offset | `400` | `validation_error` |
+| Start not later than server's current time, or end not later than start | `400` | `invalid_interval` |
+| Room UUID does not exist or room is inactive | `404` | `room_not_found` |
+| Same room has any active booking satisfying `existing.start < requested.end && existing.end > requested.start` | `409` | `booking_overlap` |
+| Database is temporarily busy | `503` | `database_busy` |
+
+On success, `201 { "booking": { ... } }` contains the authenticated student's ID, active status, server timestamps, and joined room name/location. The frontend is not allowed to specify an owner, status, or creation time.
+
+Intervals touch at endpoints without overlapping: if 10:00–12:00 exists, both 08:00–10:00 and 12:00–14:00 can be created in that room. One minute of intersection is enough to reject. Cancelled rows do not participate.
+
+### `GET /api/bookings/me`
+
+Returns `200 { "bookings": [ ... ] }` for the session owner only, including cancelled history, sorted by start ascending then creation ascending. An authenticated student with no records receives `200 { "bookings": [] }`. The route has no parameter from which a caller could request another student's list.
+
+### `PATCH /api/bookings/:id/cancel`
+
+No request body is needed. Outcomes:
+
+| Condition | Result |
+| --- | --- |
+| Active booking owned by caller | `200`, status becomes `cancelled`, `cancelledAt` set to server time |
+| Already cancelled booking owned by caller | `200`, nothing changes; repeat is idempotent |
+| Booking exists but belongs to another student | `403 forbidden`; row unchanged |
+| Booking ID does not exist | `404 booking_not_found` |
+| Malformed/unknown ID that still reaches route lookup | Not found, `404 booking_not_found` |
+
+Cancellation is soft: the row remains visible to its owner and continues to consume no active capacity. A new booking may then use the released interval.
+
+### Unknown routes and malformed bodies
+
+- Unknown `/api/*` route: `404 { "error": { "code": "not_found", "message": "API route not found." } }`.
+- Malformed JSON request body: `400 { "error": { "code": "invalid_json", "message": "Request body must be valid JSON." } }`.
+- Non-API GET routes in production serve static assets or the SPA `index.html` fallback.
+- Unexpected exceptions: logged server-side; client receives `500 internal_error` without internals.
+
+## Minimal HTTP session example
+
+```sh
+# 1. Save the login cookie
+curl -i -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -d '{"email":"alice@demo.itse.test","password":"DemoPass123!"}' \
+  http://127.0.0.1:3000/api/auth/login
+
+# 2. List active rooms
+curl -b cookies.txt http://127.0.0.1:3000/api/rooms
+
+# 3. Create a booking (replace the room ID with one from step 2)
+curl -i -b cookies.txt \
+  -H "Content-Type: application/json" \
+  -d '{"roomId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1","startsAt":"2030-01-16T09:00:00.000Z","endsAt":"2030-01-16T10:00:00.000Z"}' \
+  http://127.0.0.1:3000/api/bookings
+
+# 4. Repeat with the same details to observe 409 booking_overlap
+# 5. Replace <booking-id> with the ID returned by step 3
+curl -b cookies.txt -X PATCH http://127.0.0.1:3000/api/bookings/<booking-id>/cancel
+
+# 6. Confirm the cancelled record remains in history
+curl -b cookies.txt http://127.0.0.1:3000/api/bookings/me
+```
+
+The dates in the example are in the future relative to this course demo's 2026 evaluation period. The server clock, not the browser clock, decides whether a start is past.
