@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Campus study-room booking demo for Introduction to Software Engineering",
+  "description": "Study room booking course project",
   "engines": {
     "node": ">=24.0.0"
   },
