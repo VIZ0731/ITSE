@@ -1,148 +1,88 @@
-# Architecture and design decisions
+# Design notes
 
-## Scope and constraints
+## Overview
 
-Campus Rooms demonstrates a complete reservation workflow for a software engineering course: a student can authenticate, discover bookable rooms, create a reservation, inspect only their own history, and cancel a reservation without losing the record. The project replaces earlier fragmented frontend mock components and a placeholder backend with one runnable system.
+The production server is one Node.js process. Express serves the API under `/api` and the built React files from `dist/client`. SQLite is accessed directly with Node's built-in `node:sqlite` module. During development Vite runs the frontend on another port and proxies `/api` to Express.
 
-The chosen implementation assumes a small, self-contained demo that should start with one command after installation and should remain inspectable by a student team. It avoids cloud dependencies, an external database server, and an ORM. It is not a blueprint for a high-traffic distributed system; the trade-offs are explicit below.
+The project uses one shared origin in production, so the browser sends the session cookie with ordinary same-origin `fetch` requests. The browser never talks to the database directly.
 
-## Runtime topology
+`createApp()` in `src/server/app.ts` takes the database path, an optional clock, session settings and static directory. Tests use it to create isolated apps with an in-memory database or a temporary file database.
 
-```text
-Browser
-  React + Luxon bundle from dist/client
-  fetch(credentials: same-origin)
-            │
-            ▼
-Express app (one Node process in production)
-  ├─ /api/*   JSON routes
-  └─ static assets + GET fallback to index.html
-            │
-            ▼
-node:sqlite DatabaseSync
-  └─ data/campus.db (or :memory: in tests)
-```
+## Database
 
-The API and SPA share an origin in production, so the session cookie needs no cross-origin configuration. During development Vite proxies `/api` to the Express port. The frontend never accesses SQLite directly.
+The schema is created and seeded in `src/server/database.ts` when the server starts.
 
-`createApp()` is the composition root for tests and production. It accepts a database path, a clock (`now`), session lifetime, cookie `Secure` policy, and an optional static directory. This lets tests freeze time, use isolated in-memory or temporary databases, start two apps against one file, and disable static serving. The process entry reads environment variables and wires graceful shutdown.
-
-## Data model
-
-| Table | Important columns | Notes |
-| --- | --- | --- |
-| `students` | `id`, unique `email`, `full_name`, `password_hash` | Two seeded demo students; email comparison normalized at login |
-| `rooms` | `id`, `name`, `capacity`, `location`, `is_active` | Inventory is seeded; inactive rooms are filtered from the catalogue and refused at creation |
-| `bookings` | `id`, `room_id`, `student_id`, `starts_at`, `ends_at`, `status`, `created_at`, `cancelled_at` | Instant columns are integer Unix milliseconds; status is `active` or `cancelled` |
-| `sessions` | `token_hash` primary key, `student_id`, `expires_at` | Expiry is checked on lookup; logout deletes the row |
-
-Foreign keys are enabled. A check constraint requires `ends_at > starts_at`. Another requires `active` status to have no cancellation timestamp and `cancelled` status to have one. Indexes cover booking lookup by room/status/time, a student's chronological list, and session expiry.
-
-Schema and seed statements are idempotent for a fresh database. This project does not include a versioned migration runner; if the schema evolves, a local demo database should be reset with `npm run db:reset`, which deletes only the configured local SQLite files. That command is intentionally destructive and is not a production backup tool.
-
-## The booking invariant
-
-### Rule
-
-Two bookings conflict exactly when all conditions hold:
-
-1. They reference the same room.
-2. Both have status `active`.
-3. The existing interval starts before the new interval ends.
-4. The existing interval ends after the new interval starts.
-
-Bookings are half-open intervals `[start, end)`. Touching endpoints are not an overlap. Cancelled records are historical and do not participate. The model books a room, not an individual seat, so a student can also hold two active bookings for the same time in different rooms; no requirement forbade that.
-
-### Why the database enforces it
-
-An application-only query followed by an insert is a time-of-check/time-of-use race. Two requests can both observe "no conflict" before either inserts. Serializing JavaScript with a mutex would only protect one process; the rule should hold even if another process or a script writes to the same database.
-
-The schema installs:
-
-- `bookings_no_overlap_insert`: before an active insert, `RAISE(ABORT, 'booking_overlap')` if any matching active interval exists.
-- `bookings_no_overlap_update`: the same guard before an update that could reactivate or move a booking, excluding the row itself by `existing.id <> NEW.id`.
-
-SQLite executes each trigger as part of the write. The application cannot bypass it by forgetting a service-layer check.
-
-### Request serialization and rollback
-
-The create handler validates the payload and checks room existence, then opens `BEGIN IMMEDIATE`, performs the conflict-relevant insert, and commits. If the trigger aborts the insert, the transaction rolls back and the API maps `booking_overlap` to HTTP `409`. With one synchronous SQLite connection per app, a competing writer either waits for the immediate transaction or surfaces busy/locked. File databases use WAL, foreign keys, and a five-second busy timeout. A busy condition becomes a retryable `503 database_busy`; tests exercise the deterministic trigger path rather than claiming to benchmark lock contention.
-
-Tests start two Express apps on one temporary file and issue overlapping requests together. Exactly one inserts, one receives `409`, and a direct SQL insert violating the same room/time is also rejected. The UI receives the structured conflict and preserves the form.
-
-### Trade-offs and alternatives
-
-| Option | Why not chosen here |
+| Table | Fields |
 | --- | --- |
-| Check in React only | Trivial to bypass; another client or direct API request can double-book |
-| Check then insert in Node | Race-prone across requests/processes without a wider lock and still bypassable by other writers |
-| In-process JavaScript lock | Does not coordinate multiple processes and disappears on restart |
-| PostgreSQL exclusion constraint | Strong production option, but adds an external server, driver, deployment, and transaction complexity beyond this local demo |
-| Separate booking slots table | Would simplify fixed slots but restrict arbitrary start/end times and require slot generation |
+| `students` | `id`, `email`, `full_name`, `password_hash` |
+| `rooms` | `id`, `name`, `capacity`, `location`, `is_active` |
+| `bookings` | `id`, `room_id`, `student_id`, `starts_at`, `ends_at`, `status`, `created_at`, `cancelled_at` |
+| `sessions` | `token_hash`, `student_id`, `expires_at` |
 
-SQLite writes are serialized, which is sufficient at course-demo load. Synchronous calls block that Node process for the short transaction; this is an explicit simplicity trade-off, not a claim of high throughput. A production service would move to a shared database with equivalent constraints and asynchronous access.
+Times are stored as Unix milliseconds in UTC. A booking is either `active` or `cancelled`. Check constraints reject an end time that is not after the start time, and require `cancelled_at` to be set exactly when the status is `cancelled`.
 
-## Flows
+There is no migration tool. During development the local database can be recreated with `npm run db:reset`.
 
-### Login and session restore
+The seeded rooms are Aurora Meeting Room (8), Birch Group Room (6) and Fjord Study Room (4). A fourth inactive room is kept in the database but is not shown or bookable.
 
-1. The client posts email and password to `/api/auth/login`.
-2. The server normalizes email lookup, verifies the salted `scrypt` hash with a timing-safe comparison, and creates a random 256-bit opaque token.
-3. Only `SHA-256(token)` is stored in `sessions`, with expiry. The raw token is sent as an `HttpOnly`, `SameSite=Lax`, path `/` cookie; `Secure` follows configuration.
-4. On mount the SPA calls `/api/auth/me`. A valid unexpired session returns the public student shape; `401` shows login; other failure shows a recoverable boot error with retry.
-5. Logout deletes the server row and clears the cookie. The UI signs out only after the server confirms. A failure keeps the user signed in and shows an error.
+## Preventing double bookings
 
-Cookies with opaque server-side state were selected over storing a JWT in local storage. Logout can revoke access immediately, and JavaScript cannot read an `HttpOnly` cookie. No CSRF token is implemented; the demo relies on `SameSite=Lax`, same-origin JSON requests, and no CORS opt-in. A production deployment should add an explicit CSRF strategy, HTTPS, security headers, and rate limiting.
+Two bookings conflict when they are for the same room, both are active, and their time intervals overlap. Intervals are half-open: a booking ending at 11:00 and another starting at 11:00 do not conflict. Cancelled bookings do not block a room and can still be seen in the student's history.
 
-### Catalogue and creation
+The check and the insert happen inside a `BEGIN IMMEDIATE` transaction. SQLite triggers `bookings_no_overlap_insert` and `bookings_no_overlap_update` abort a conflicting write with `booking_overlap`. The API turns that error into HTTP 409. If SQLite is busy, the API returns 503 `database_busy` so the request can be retried.
 
-The SPA fetches active rooms. The catalogue separates loading, error/retry, empty, and card states. Selecting a card mounts a room-keyed form so changing rooms resets its local state. The form defaults to tomorrow in Oslo with 10:00–11:00 and a 15-minute input step.
+Checking only in React would be easy to bypass. Checking in a separate query before the insert could also race with a second request. The trigger makes every writer follow the same rule. With a file database the app uses WAL mode, foreign keys and a five-second busy timeout.
 
-The browser converts local date/time fields with Luxon to an ISO UTC instant. It rejects missing values and an end at or before the start for immediate feedback. On submit it disables the fieldset and submit button while awaiting the API. The server independently:
+This design is enough for the local demo. A larger deployment would need a shared database and its own concurrency testing, but that was outside the course scope.
 
-1. Checks UUID syntax and that timestamps are ISO instants with `Z` or an explicit offset.
-2. Checks room existence and `isActive`.
-3. Checks `startsAt > now` and `endsAt > startsAt`.
-4. Runs the immediate transaction and insert with server-generated UUID, owner, status, and creation time.
-5. Returns a joined booking DTO containing room name/location as well as IDs.
+## Main flows
 
-On `409 booking_overlap`, all field values stay as entered and an alert explains that the time is unavailable. Other failures show a safe API or network message. Success displays a formatted confirmation and marks the booking list for a fresh fetch when opened.
+### Sign in
 
-### Viewing and cancellation
+`POST /api/auth/login` checks the email and the salted scrypt password hash. On success the server creates a random token and stores only its SHA-256 hash in `sessions`. The raw token goes into an HttpOnly, SameSite=Lax cookie. Logout deletes the session row and clears the cookie.
 
-`GET /api/bookings/me` filters by the authenticated student's ID and orders by start time then creation time. It includes cancelled rows, so history is preserved. The UI displays a loading state, empty state, error alert, or list.
+`GET /api/auth/me` restores the signed-in student after a page reload. An expired or unknown session returns 401. No JWT, external identity provider or password reset flow is implemented. CSRF protection relies on SameSite cookies and same-origin JSON requests; that is adequate for the local demo but would need more work on a public server.
 
-Cancellation is a two-step inline confirmation rather than a browser dialog. The PATCH route scopes lookup to the caller's own booking. Missing booking returns `404`; another student's booking returns `403`. An active row is updated atomically to `cancelled` with `cancelled_at = now` and returned. An already cancelled row returns `200` unchanged, making retries idempotent. Updating status causes the overlap trigger's active condition to be false, releasing the slot. Because rows are never deleted, the history list still shows the reservation with a muted badge and no cancel action.
+### Rooms and booking
 
-## Time-zone policy
+`GET /api/rooms` returns active rooms. In the UI, selecting a room opens the booking form below the room cards. Switching rooms resets the form because it is keyed by room ID.
 
-All persisted instants are UTC. Europe/Oslo is a display and input-zone concern:
+The form uses Europe/Oslo for date and time inputs. Luxon converts them to UTC instants before sending `POST /api/bookings`. The server validates the fields, checks that the room exists and is active, checks that the start is in the future, and inserts the booking with the student ID taken from the session.
 
-- API timestamps are ISO-8601 UTC with `Z` (from milliseconds).
-- Frontend local wall times are interpreted in `Europe/Oslo` using the IANA database via Luxon, correctly applying UTC+1 winter and UTC+2 summer.
-- The UI labels local time, and lists show one date when start and end fall on the same Oslo day, otherwise both.
-- The server never reinterprets an offset timestamp as local time; it compares instants.
+If the time overlaps another booking, the API returns 409 with code `booking_overlap`. The form shows an alert and keeps the selected room, date and times. Other errors show the API message or a generic network error. A successful booking shows a confirmation with the room and Oslo time range.
 
-Date inputs have no inherent zone. The app deliberately attaches Oslo. Ambiguous or nonexistent wall times at daylight-saving transitions follow Luxon's IANA rules; those edge transitions are not separately tested in this iteration.
+### Viewing and cancelling
 
-## Frontend structure and visual system
+`GET /api/bookings/me` returns only the current student's bookings in chronological order, including cancelled ones.
 
-React function components hold local workflow state; there is no global state library or router. Navigation between Rooms, My bookings, and Help is a typed view state. This is enough for a single-page demo and keeps dependencies small.
+Cancellation uses `PATCH /api/bookings/:id/cancel`. The server checks that the booking belongs to the signed-in student. A different student's booking returns 403 and an unknown ID returns 404. An active booking is changed to `cancelled` and its cancelled time is recorded. Calling cancel again on the same booking returns 200 without changing anything. Cancelled rows are kept so history is not lost, and they no longer take part in overlap checks.
 
-The design uses a deep evergreen sidebar, warm paper background, cream cards, amber accents, and serif display headings. Layouts reflow from a three/two-column catalogue with sticky sidebar to a single column with expandable navigation. Focus outlines are visible; motion is limited and disabled for reduced-motion preferences. Demo status and sample accounts are labeled in the interface. There are no external asset URLs or remote fonts.
+The cancel button opens an inline confirmation in the booking row instead of using `window.confirm`.
 
-## Error-handling model
+## Time handling
 
-The API uses a consistent JSON envelope with a machine-readable code and a human-readable message. Validation details name fields without exposing internals. Unknown `/api` routes return JSON `404`. Malformed JSON is caught separately. The global error handler maps overlap, busy database, and other failures; unexpected failures are logged server-side and returned as generic `500 internal_error`.
+- API timestamps are ISO-8601 strings in UTC with `Z`.
+- Form values are wall-clock dates and times in Europe/Oslo.
+- Oslo uses UTC+1 in winter and UTC+2 in summer. The conversion uses the IANA rules supplied by Luxon.
+- A booking is shown with one date if it stays on the same Oslo day, otherwise the start and end dates are both shown.
 
-The frontend `api()` wrapper centralizes same-origin credentials, JSON headers, network failure, `204` handling, unreadable responses, and server error mapping. Components own their loading/error state so one failure does not blank the whole workspace.
+The server compares stored instants rather than local strings. DST transitions where a local time is missing or repeated are left to Luxon and are not separately tested.
 
-## Verification strategy
+## Frontend
 
-- **API integration tests** use Supertest against `createApp` with an in-memory database and injected clock. They cover session cookies, revocation, validation boundaries, inactive/unknown rooms, overlap shapes, ownership, cancellation, and reopening a file database.
-- **Concurrency tests** use two apps and a shared temporary SQLite file plus a raw SQL probe.
-- **Time tests** cover winter/summer offsets, invalid values, same-day and cross-midnight formatting.
-- **UI tests** run React in jsdom with Testing Library and mocked fetch. They cover real component state transitions, including a `409` response preserving fields and the confirmation/cancellation flow.
-- **Build and live smoke check** run TypeScript, Vite production build, esbuild server bundle, then launch the built server and operate it in Edge with HTTP checks.
+The client is React 19 with local component state. No router or state management library is used. `App.tsx` holds the active view and shared rooms/session state; each feature is a component under `src/client/components`.
 
-The automated UI tests mock transport and cannot prove visual polish or every real-browser event. The live Edge check addresses the main golden path and conflict feedback for one environment, not all browsers or devices.
+The interface uses a light grey page background, white panels, a dark blue-grey sidebar and a single blue accent. It uses system fonts and no external images or fonts. The layout is a three-column room list on wide screens, two columns below 900px and one column on phones. Below 760px the sidebar becomes a bar with an expandable menu. Form controls keep their visible labels and keyboard focus outlines.
+
+## Errors and tests
+
+API errors use `{ "error": { "code": "...", "message": "..." } }`. Unexpected exceptions are logged on the server and returned as `500 internal_error`.
+
+Tests are in `tests/`:
+
+- `api.test.ts` uses Supertest and an in-memory database for routes, validation, sessions, ownership and cancellation.
+- `concurrency.test.ts` starts two apps on one temporary database and checks that only one of two overlapping requests succeeds. It also tries a direct SQL insert that would bypass the routes.
+- `time.test.ts` checks Oslo conversions and formatting.
+- `ui.test.tsx` renders React components with Testing Library and mocked `fetch`. It covers login/logout, room errors, booking conflicts, pending submissions and cancellation.
+
+The UI tests do not check CSS or a real network. Before delivery the built app was also run in Microsoft Edge against the real Express API. That was one local browser, not a cross-browser or load test.

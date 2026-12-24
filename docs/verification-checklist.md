@@ -1,90 +1,70 @@
-# Requirements traceability and verification checklist
+# Verification notes
 
-Date of final local verification: 25 December 2026.
+Last checked locally: 25 December 2026, on Windows with Node.js 24.22.3.
 
-This document distinguishes what was executed from what is proposed, mocked, or outside the local demo. The implemented application is the Campus Rooms code in this repository; earlier placeholder plans and the uncommissioned CampusReserve/PostgreSQL design were replaced during delivery.
+This page lists what was actually run. The app is a local course project; these checks do not cover a production deployment.
 
-## 1. Product requirements to evidence
+## Automated checks
 
-| Requirement | Implemented behavior | Evidence |
-| --- | --- | --- |
-| A visitor can authenticate with a demo student account | Email/password login, seeded salted password hashes, opaque revocable session cookie | `tests/api.test.ts` login/session cases; live Edge sign-in; final HTTP smoke |
-| Only authenticated users can see rooms or bookings | Protected endpoints return `401` without a valid session; frontend boot restores `/me` | API tests for protected routes/session expiry/logout; final smoke for revoked `/me` |
-| Students see the available rooms | Three active sample rooms with name, capacity, location; fourth inactive room filtered out | API catalogue test; mocked UI catalogue test; live Edge screenshot/catalogue; final smoke count 3 |
-| A student can reserve a room for selected local date/time | Room, date, start, end controls; Oslo wall time converted to UTC; server validates and stores joined room details | UI create-booking test; time tests; API create boundary tests; live Edge Fjord reservation; final smoke create `201` |
-| Past, reversed, malformed, unknown, or inactive-room requests fail safely | Separate `400 validation_error`, `400 invalid_interval`, `404 room_not_found`; clear UI failure while preserving input where applicable | API validation table-driven tests; frontend local end-before-start test |
-| Two active reservations in one room cannot overlap | Database BEFORE INSERT/UPDATE triggers; `BEGIN IMMEDIATE`; API maps conflict to `409 booking_overlap` | Trigger/API overlap matrix; two-app shared-file concurrency test; raw SQL bypass rejected; Edge repeat conflict; final smoke `201` then `409` |
-| Adjacent intervals and other rooms remain bookable | Half-open comparison `existing.start < new.end && existing.end > new.start`; conflict query scoped by room | API boundary and concurrency non-overlap cases; time window example |
-| The conflicting form is not cleared | Submit catches API conflict and renders alert, leaving controlled fields untouched | UI test with real 409-shaped response; live Edge repeated confirmation showed unchanged values |
-| Students can see only their own reservations and history | `/bookings/me` scoped by session student; sorted ascending; cancelled rows retained | API Alice/Bob isolation and ordering tests; final smoke |
-| Students can cancel their own reservation | Inline confirm then PATCH; status changes to cancelled, timestamp recorded, row retained | UI keep/confirm-cancel flow; API idempotency/ownership tests; final smoke soft cancel |
-| Cancelling releases the slot without destroying history | Triggers ignore cancelled rows; historical list still includes them | API slot-reuse/history-reopen test; final smoke cancels then rebooks and still sees old row |
-| Another student cannot cancel someone else's booking | Ownership check returns `403 forbidden`; no mutation | API ownership test; final smoke Bob vs Alice `403` |
-| State survives a normal restart | SQLite file persisted; cancelled status and active rows remain after closing and reopening database | API persistence test with temporary file reopened in a fresh app |
-| Dates behave correctly across winter/summer Oslo offsets | Luxon IANA zone conversion; UTC storage; compact display; explicit zone label | Four time tests: winter, summer, invalid inputs, formatting/day boundary |
-| Users can recover from ordinary failures | Session bootstrap retry; room loading/error/retry; empty state; sign-out failure; submission pending/disabled; API messages | Component tests for recovery, pending state, and sign-out; manual code review |
-| The interface is usable and coherent | Responsive evergreen/cream UI, native labels, focus-visible styles, status/alert semantics, reduced-motion rule | Live Edge desktop inspection at 1173×1400 capture and interaction; CSS review; jsdom behavioral tests |
-| A new team member can run and understand the project | README, architecture decisions, API reference, setup guide, reset helper, environment example, lockfile | This documentation set; final build/start/reset commands executed locally |
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | Passed with no TypeScript errors |
+| `npm test` | 4 test files passed, 38 tests passed |
+| `npm run build` | Typecheck, Vite client build and esbuild server build passed |
 
-## 2. Automated checks executed
+The 38 tests are split as follows:
 
-Environment: Windows, Node.js 24.22.3, npm 11, dependencies installed from the lockfile during development.
+- `tests/api.test.ts`: 26 tests for sign-in, sessions, room listing, booking validation, overlap responses, ownership, cancellation, history and file persistence.
+- `tests/concurrency.test.ts`: 3 tests. Two app instances share a temporary SQLite file and send overlapping requests together. One succeeds and one gets a conflict. A direct SQL insert is also rejected.
+- `tests/time.test.ts`: 4 tests for Oslo winter and summer conversion, invalid input and date formatting.
+- `tests/ui.test.tsx`: 5 tests with Testing Library and a mocked `fetch`. They cover login and logout, room loading and error states, local time validation, a 409 response keeping the form values, disabled controls while submitting, creating and cancelling a booking, and refreshing history.
 
-| Check | Command | Observed result |
-| --- | --- | --- |
-| Static type check | `npm run typecheck` | Passed; no TypeScript errors |
-| Full automated suite | `npm test` | **4 files passed, 38 tests passed**: `time.test.ts` 4, `concurrency.test.ts` 3, `api.test.ts` 26, `ui.test.tsx` 5 |
-| Production client build | `npm run build` / Vite 8.4.6 | Passed; 23 modules; `dist/client/assets/index-C-ekHV5g.js` and `index-BQiSP0hF.css` emitted |
-| Production server bundle | `npm run build:server` / esbuild | Passed; `dist/server/index.js` emitted |
-| Reset helper and `.env` loading | `npm run db:reset` with a temporary local `.env` | Removed the configured temporary SQLite path; next launch seeded correctly |
-| Final compiled server smoke | `npm start`, final assets on loopback port 4174 | Health `200`; emitted JS/CSS served; login cookie flags; three rooms; empty history; create `201`; identical overlap `409`; cross-user cancel `403`; cancel `200`; history retained; rebook after cancel `201`; logout `204` and old session `/me` `401` |
-| Cleanup | Stop server; reset temporary database; remove temporary `.env` | Port closed; no smoke records remain in the delivered workspace |
+The UI tests run in jsdom with mocked network calls. They do not test CSS layout or real HTTP.
 
-The concurrency suite starts two independent app instances against one temporary database file and fires overlapping creation requests together. The observed outcome is one accepted and one conflict, with only one active row. A direct database insert bypassing Express is also rejected. This is a deterministic functional race test, not a throughput benchmark.
+## Browser check
 
-## 3. Real-browser check
+The built app was run with `npm start` on http://127.0.0.1:3000 and exercised in Microsoft Edge through a temporary automated browser profile. The pass checked:
 
-Microsoft Edge on the local desktop opened the production server URL. The live pass covered:
+1. Alice signs in with the demo account.
+2. The room catalogue shows Aurora Meeting Room (8), Birch Group Room (6) and Fjord Study Room (4). The inactive room is absent.
+3. Selecting Fjord opens the booking form. A booking for 15 January 2027, 10:00-11:00 Europe/Oslo is created and the confirmation is shown.
+4. Submitting the same room and time again shows the overlap alert. The selected room, date, start and end remain unchanged.
+5. My bookings shows the active Fjord record. Cancel booking opens the confirmation in the row.
+6. Confirm cancellation changes the badge to Cancelled, keeps the history row and removes the cancel button.
+7. Creating the same booking again succeeds after cancellation.
+8. No page errors or 5xx responses were observed during this pass.
 
-- rendered login page with visible course demo accounts;
-- sign-in as Alice Demo and catalogue of active room cards;
-- selection of Fjord Study Room and inspection of the reservation form;
-- confirmation of 25 December 2026, 10:00–11:00 Oslo, rendered in green status;
-- repeating the identical reservation, receiving the overlap alert, and observing unchanged inputs;
-- opening **My bookings**, which showed the active Fjord record and an earlier cancelled Aurora record created by the HTTP smoke;
-- stopping the server after the check.
+The screenshots kept with the project delivery show these states. This was one desktop browser and one viewport, not a cross-browser or mobile-device test.
 
-The React component suite separately uses jsdom with a mocked API to verify sign-out, sign-in error recovery, pending/disabled state, local validation, conflict handling, navigation, Keep booking, confirmed cancellation, retained history, and Refresh. Those tests do not measure real paint performance or cross-browser rendering.
+## Other API checks
 
-After final small presentation/error-state refinements and the `.env` startup change, the bundle was rebuilt and revalidated by typecheck, all 38 tests, and the final HTTP smoke above. A separate full cross-browser visual regression was not run.
+Earlier checks against the compiled server also covered a wrong password, a revoked session after logout, another student trying to cancel Alice's booking (403), and reading the same records after restarting the process. The same behaviour is covered by the API tests above.
 
-## 4. Deliberately outside local delivery scope
+## Manual check
 
-The following are not implemented or not verified here and must not be claimed as completed:
+To repeat the main flow from a fresh database:
 
-- production deployment, public DNS/TLS, or a running service attached to the Kreosoft project;
-- university SSO/identity-provider federation, email verification, password recovery, account registration, or MFA;
-- room administration UI, approval workflows, payments, email/calendar notifications, or recurring reservations;
-- horizontal scaling, load/soak testing, production observability, backups, or disaster recovery;
-- explicit CSRF token rotation/rate limiting/security-header hardening expected of an internet-facing production service;
-- automated real-browser end-to-end tests across Chrome, Firefox, Safari, mobile devices, or assistive technologies;
-- exact behavior of nonexistent/ambiguous local times at every daylight-saving transition boundary;
-- correctness of every historical branch or force-pushed rewrite of the original student repository; this delivery is the new source of truth in its final commit history.
+1. Follow [setup-guide.md](setup-guide.md) to install, build and start the app.
+2. Sign in as `alice@demo.itse.test` with `DemoPass123!`.
+3. Pick a room and a future date and time in Oslo. Confirm the booking.
+4. Confirm the same details again to see the overlap message and check that the inputs stay filled.
+5. Try an interval that starts when the first one ends. It should be accepted.
+6. Open My bookings. Choose Cancel booking, first select Keep booking and check that nothing changed. Then cancel and confirm.
+7. Open the same room and time again. It should be bookable because cancelled records do not reserve the slot.
+8. Sign out and sign in as Bob. Alice's bookings should not be listed.
+9. Restart the server. The bookings should still be there.
 
-SQLite, sample accounts, local seed data, and absence of production integrations are explicit scope choices described in [architecture.md](architecture.md), not pending placeholders in the application.
+Run `npm run db:reset` after testing if the sample data needs to be clean again.
 
-## 5. Manual acceptance path
+## Not included
 
-For an evaluator or teammate on a fresh checkout:
+The project does not implement or claim:
 
-1. Follow [setup-guide.md](setup-guide.md) through `npm ci`, `npm run build`, `npm start`.
-2. Sign in as Alice (`alice@demo.itse.test` / `DemoPass123!`).
-3. Choose Aurora, accept or pick a future Oslo time, and confirm. The green confirmation names the room and interval.
-4. Confirm identical details again. The red alert explains the overlap and the form retains values.
-5. Change the start to the existing end time (adjacent interval) and confirm. Creation succeeds; touching endpoints are not an overlap.
-6. Open **My bookings**. Both records belong to Alice. Cancel one, choose Keep booking first to verify nothing changes, then cancel and confirm. The record stays with a Cancelled badge.
-7. Rebook the cancelled interval in the same room. It succeeds because the prior row is historical.
-8. Sign out, sign in as Bob, and verify Alice's reservations are absent. If Bob attempts to cancel Alice's ID through the API, the response is `403` and Alice's booking remains active.
-9. Restart the server. Active records, cancelled records, and room catalogue are restored from the same database.
+- a public deployment or a service running on a university server;
+- university SSO, registration, email verification, password reset or MFA;
+- room administration, payments, approvals, recurring bookings or email reminders;
+- load, soak or multi-browser testing;
+- CSRF tokens, rate limiting or production security headers;
+- special handling for every daylight-saving gap or repeated local time.
 
-For a clean demonstration afterward, stop the server and use `npm run db:reset` to discard that local practice data.
+Those items were outside the scope of this local demo. SQLite, sample accounts and the seeded rooms are deliberate choices described in [architecture.md](architecture.md).
