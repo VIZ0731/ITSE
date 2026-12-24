@@ -48,9 +48,8 @@ export function MyBookings({ refreshKey }: Props) {
     <section aria-labelledby="my-bookings-title">
       <div className="section-heading-row">
         <div>
-          <p className="eyebrow">Your reservations</p>
           <h2 id="my-bookings-title">My bookings</h2>
-          <p className="section-lead">Only you can see and cancel the bookings made by your account.</p>
+          <p className="section-lead">Reservations made with your account.</p>
         </div>
         <button className="button button-secondary" type="button" onClick={() => void load()} disabled={loading || cancellingId !== null}>Refresh</button>
       </div>
@@ -77,9 +76,9 @@ export function MyBookings({ refreshKey }: Props) {
                   <span className={'status-badge status-' + booking.status}>{booking.status === 'active' ? 'Active' : 'Cancelled'}</span>
                 </div>
                 <p className="booking-when">
-                  <span aria-hidden="true">◷</span> {formatOsloRange(booking.startsAt, booking.endsAt)}
+                  {formatOsloRange(booking.startsAt, booking.endsAt)}
                 </p>
-                <p className="room-location">{booking.roomLocation} · Europe/Oslo</p>
+                <p className="room-location">{booking.roomLocation} (Europe/Oslo)</p>
               </div>
               {booking.status === 'active' && (
                 <div className="booking-action">
