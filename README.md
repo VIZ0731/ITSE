@@ -97,9 +97,10 @@ docs/
   api-contract.md        endpoints and response formats
   setup-guide.md         setup, reset and troubleshooting
   verification-checklist.md  checks and manual test steps
+  diagrams/              runtime, data-model, concurrency and lifecycle diagrams
 scripts/reset-db.mjs     removes and recreates the database
 ```
 
 The client uses React 19 and Vite. The server uses Express 5 and the built-in `node:sqlite` module. Luxon handles time zones.
 
-See [docs/setup-guide.md](docs/setup-guide.md) for configuration and troubleshooting, [docs/architecture.md](docs/architecture.md) for the design and [docs/api-contract.md](docs/api-contract.md) for the API.
+See [docs/setup-guide.md](docs/setup-guide.md) for configuration and troubleshooting, [docs/architecture.md](docs/architecture.md) for the design, [docs/diagrams](docs/diagrams/README.md) for the diagrams and [docs/api-contract.md](docs/api-contract.md) for the API.
