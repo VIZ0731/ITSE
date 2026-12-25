@@ -143,6 +143,23 @@ Request:
 
 The example expresses 10:00–11:00 Oslo winter time. Offsets are accepted; the server normalizes to UTC and returns `2030-01-16T09:00:00.000Z` through `10:00:00.000Z`. A local string without offset, such as `2030-01-16T10:00`, is invalid, as is a date-only string or numeric timestamp.
 
+#### Daylight-saving boundaries
+
+The API receives instants, not bare Oslo wall times. Explicit offsets let a caller identify a particular occurrence when clocks fall back. On 27 October 2030, for example, these are different absolute intervals even though their local text looks the same:
+
+```text
+2030-10-27T02:30:00+02:00 -> 2030-10-27T00:30:00.000Z (earlier occurrence)
+2030-10-27T02:30:00+01:00 -> 2030-10-27T01:30:00.000Z (later occurrence)
+```
+
+Both requests are valid when their explicit offsets describe a future interval. The API preserves the distinction when normalising to UTC and when checking overlap. It does not guess an offset for omitted or invalid offset text.
+
+The Europe/Oslo form applies this browser-side policy:
+
+- A spring-forward wall time that does not exist, such as 02:30 on 31 March 2030, is rejected in the form before any request is sent. It is not silently moved to 03:30.
+- An autumn wall time that occurs twice, such as 02:30 on 27 October 2030, uses the earlier occurrence at UTC+02:00. The confirmation explicitly tells the student that the earlier occurrence was selected.
+- Times outside a transition follow their normal Oslo offset. The local boundary tests cover winter, summer, gap and repeated-hour cases.
+
 Validation and conflict conditions:
 
 | Condition | Status | Code |

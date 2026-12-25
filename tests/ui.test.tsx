@@ -173,6 +173,78 @@ describe('browser workflows against a mocked API', () => {
     expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeEnabled();
   });
 
+  it('rejects a nonexistent Oslo spring time before sending a booking', async () => {
+    let postCount = 0;
+    installFetch((path, init) => {
+      if (path === '/api/auth/me') return respond({ student: ALICE });
+      if (path === '/api/rooms') return respond({ rooms: [ROOM] });
+      if (path === '/api/bookings' && init.method === 'POST') {
+        postCount += 1;
+        return failure('unexpected_request', 'The form should not submit a gap time.', 500);
+      }
+      return failure('not_found', 'Unexpected test request: ' + path, 404);
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Reserve Fjord Study Room' }));
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2030-03-31' } });
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '02:30' } });
+    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '03:30' } });
+    await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Europe/Oslo clocks skip from 02:00 to 03:00 on 2030-03-31. 02:30 does not exist that day');
+    expect(postCount).toBe(0);
+    expect(screen.getByLabelText('Date')).toHaveValue('2030-03-31');
+    expect(screen.getByLabelText('Start time')).toHaveValue('02:30');
+    expect(screen.getByLabelText('End time')).toHaveValue('03:30');
+  });
+
+  it('books the earlier occurrence of a repeated Oslo autumn time and explains the choice', async () => {
+    let postedBody: unknown;
+    installFetch((path, init) => {
+      if (path === '/api/auth/me') return respond({ student: ALICE });
+      if (path === '/api/rooms') return respond({ rooms: [ROOM] });
+      if (path === '/api/bookings' && init.method === 'POST') {
+        const body = JSON.parse(String(init.body));
+        postedBody = body;
+        return respond(
+          {
+            booking: {
+              id: 'booking-repeated-hour',
+              roomId: ROOM.id,
+              roomName: ROOM.name,
+              roomLocation: ROOM.location,
+              studentId: ALICE.id,
+              startsAt: body.startsAt,
+              endsAt: body.endsAt,
+              status: 'active',
+              createdAt: CREATED_AT,
+              cancelledAt: null,
+            },
+          },
+          201,
+        );
+      }
+      return failure('not_found', 'Unexpected test request: ' + path, 404);
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Reserve Fjord Study Room' }));
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2030-10-27' } });
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '02:30' } });
+    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '03:30' } });
+    await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Booking confirmed for Fjord Study Room');
+    expect(screen.getByRole('status')).toHaveTextContent('Europe/Oslo clocks go back on this date; the earlier occurrence (UTC+02:00) was used');
+    expect(postedBody).toEqual({
+      roomId: ROOM.id,
+      startsAt: '2030-10-27T00:30:00.000Z',
+      endsAt: '2030-10-27T02:30:00.000Z',
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('disables the form while a reservation is pending', async () => {
     let release: ((value: Response) => void) | undefined;
     let postStarted: (() => void) | undefined;

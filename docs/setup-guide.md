@@ -6,7 +6,7 @@
 - npm, which comes with Node.js.
 - Git and a current browser.
 
-Nothing else is needed: there is no PostgreSQL, Docker or cloud account.
+SQLite is built into the runtime, so no separate database service, container runtime or cloud account is needed.
 
 ## Install and start
 

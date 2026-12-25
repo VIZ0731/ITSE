@@ -6,7 +6,7 @@ The app is a local project. SQLite stores the data and the frontend and API run 
 
 ## Run locally
 
-You need Node.js 24 or newer and npm. The project does not use PostgreSQL or Docker.
+You need Node.js 24 or newer and npm. SQLite is built into the runtime, so no separate database or container is required.
 
 ```bash
 npm install
@@ -42,7 +42,7 @@ The database is created and seeded on first start. To delete it and start again,
 - Lists the signed-in student's bookings, including cancelled ones.
 - Lets a student cancel their own booking after an inline confirmation. The record stays as cancelled and the time can be booked again.
 
-All times are entered and displayed in Europe/Oslo. The API stores UTC timestamps. A booking uses a half-open interval, so 10:00-11:00 and 11:00-12:00 can follow each other without overlapping.
+All times are entered and displayed in Europe/Oslo. The API stores UTC timestamps. A booking uses a half-open interval, so 10:00-11:00 and 11:00-12:00 can follow each other without overlapping. When Oslo clocks spring forward, a wall-clock time that does not exist is rejected instead of shifted. When clocks fall back, a repeated local time uses its earlier occurrence (UTC+02:00) and the confirmation says so.
 
 The overlap check is enforced in SQLite with immediate transactions and triggers. It does not rely only on a check in the browser or in a route handler.
 

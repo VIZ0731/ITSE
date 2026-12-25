@@ -1,6 +1,6 @@
 # Verification notes
 
-Last checked locally: 25 December 2026, on Windows with Node.js 24.22.3.
+Last checked locally: 26 December 2026, on Windows with Node.js 24.22.3.
 
 This page lists what was actually run. The app is a local course project; these checks do not cover a production deployment.
 
@@ -9,15 +9,15 @@ This page lists what was actually run. The app is a local course project; these 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` | Passed with no TypeScript errors |
-| `npm test` | 4 test files passed, 38 tests passed |
+| `npm test` | 4 test files passed, 43 tests passed |
 | `npm run build` | Typecheck, Vite client build and esbuild server build passed |
 
-The 38 tests are split as follows:
+The 43 tests are split as follows:
 
-- `tests/api.test.ts`: 26 tests for sign-in, sessions, room listing, booking validation, overlap responses, ownership, cancellation, history and file persistence.
+- `tests/api.test.ts`: 27 tests for sign-in, sessions, room listing, booking validation, overlap responses, ownership, cancellation, history, explicit-offset transition instants and file persistence.
 - `tests/concurrency.test.ts`: 3 tests. Two app instances share a temporary SQLite file and send overlapping requests together. One succeeds and one gets a conflict. A direct SQL insert is also rejected.
-- `tests/time.test.ts`: 4 tests for Oslo winter and summer conversion, invalid input and date formatting.
-- `tests/ui.test.tsx`: 5 tests with Testing Library and a mocked `fetch`. They cover login and logout, room loading and error states, local time validation, a 409 response keeping the form values, disabled controls while submitting, creating and cancelling a booking, and refreshing history.
+- `tests/time.test.ts`: 6 tests for Oslo winter and summer conversion, invalid input, date formatting, rejection of the nonexistent spring time and selection of the earlier autumn occurrence.
+- `tests/ui.test.tsx`: 7 tests with Testing Library and a mocked `fetch`. They cover login and logout, room loading and error states, local time validation, a 409 response keeping the form values, disabled controls while submitting, creating and cancelling a booking, refreshing history, blocking a spring-gap submission, and showing the repeated-hour confirmation with the earlier UTC instant.
 
 The UI tests run in jsdom with mocked network calls. They do not test CSS layout or real HTTP.
 
@@ -41,6 +41,16 @@ The built app was run with `npm start` on http://127.0.0.1:3000 and exercised in
 8. No page errors or 5xx responses were observed during this pass.
 
 The screenshots kept with the project delivery show these states. This was one desktop browser and one viewport, not a cross-browser or mobile-device test.
+
+## Oslo daylight-saving browser check
+
+The compiled app was also exercised in headless Microsoft Edge on a fresh temporary database on 26 December 2026:
+
+1. Fjord Study Room, 31 March 2030 at 02:30-03:30 was rejected with the inline message that Oslo clocks skip from 02:00 to 03:00 and that 02:30 does not exist. The form kept those values and the network log recorded zero `POST /api/bookings` requests. See [the spring-gap screenshot](evidence/oslo-spring-gap.png).
+2. Fjord Study Room, 27 October 2030 at 02:30-02:45 was confirmed and the success message explicitly said that the earlier occurrence at UTC+02:00 was used for the repeated local time. See [the autumn screenshot](evidence/oslo-autumn-earlier.png).
+3. A second request for the same Oslo wall time on the same room, this time with explicit `+01:00` offsets for 02:30-02:45, returned `201`. The two saved intervals were `00:30-00:45Z` and `01:30-01:45Z`, both active. This confirms the API keeps the two occurrences distinct rather than merging them by local text.
+
+No page errors or 5xx responses occurred during this transition check.
 
 ## Other API checks
 
@@ -71,6 +81,6 @@ The project does not implement or claim:
 - room administration, payments, approvals, recurring bookings or email reminders;
 - load, soak or multi-browser testing;
 - CSRF tokens, rate limiting or production security headers;
-- special handling for every daylight-saving gap or repeated local time.
+- a general time-zone policy outside the Europe/Oslo form. The Oslo spring gap and autumn repeated hour are handled and tested as described above, but arbitrary zones and offsets supplied by other API clients are outside this workflow.
 
 Those items were outside the scope of this local demo. SQLite, sample accounts and the seeded rooms are deliberate choices described in [architecture.md](architecture.md).
