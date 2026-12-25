@@ -27,6 +27,8 @@ npm test
 npm run build
 ```
 
+The same three commands run in GitHub Actions from [.github/workflows/verify.yml](.github/workflows/verify.yml) for every pushed branch and pull request to `main`. A branch is not ready to merge until its Verify build run is green. The build job also checks the production entry points and uploads `dist/` as a short-lived artifact. CI does not replace the browser check below.
+
 For changes to a user flow, also run `npm start` and try it in a browser at http://127.0.0.1:3000. The UI tests mock `fetch`, so they do not replace checking the real API. If something was not tested, write that down instead of assuming it works.
 
 Keep documentation and Kreo tasks in step with behavior changes. API examples should match the routes, and architecture notes should describe the code that is actually in the repository. When a task is done, a short comment about what changed and how it was checked is enough.

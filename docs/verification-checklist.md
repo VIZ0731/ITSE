@@ -21,6 +21,12 @@ The 38 tests are split as follows:
 
 The UI tests run in jsdom with mocked network calls. They do not test CSS layout or real HTTP.
 
+## Continuous integration
+
+The [Verify build workflow](../.github/workflows/verify.yml) repeats the three automated checks on Ubuntu using Node.js 24.22.3. It installs from the lockfile, then runs typecheck, all four test files and the production build as separate steps. After the build it checks that the client HTML, JavaScript and CSS assets and the compiled server entry are present and non-empty. The `dist/` directory is uploaded as a run artifact and expires after seven days.
+
+The workflow covers every pushed branch and pull requests to `main`. A green run therefore protects the same check matrix from fresh-machine setup, but still does not turn the mocked UI tests into a real browser or HTTP test.
+
 ## Browser check
 
 The built app was run with `npm start` on http://127.0.0.1:3000 and exercised in Microsoft Edge through a temporary automated browser profile. The pass checked:

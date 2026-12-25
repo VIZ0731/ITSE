@@ -74,6 +74,19 @@ The runtime database and `.env` should not be committed.
 | `npm run test:api` | Run API and concurrency tests |
 | `npm run test:ui` | Run React UI tests |
 
+## Automated verification
+
+Every pushed branch, pull request targeting `main`, and manual run uses the [Verify build](.github/workflows/verify.yml) workflow. It runs on Ubuntu with the tested Node.js 24.22.3 release and performs these checks in order:
+
+1. `npm ci` installs the exact dependency tree from `package-lock.json`.
+2. `npm run typecheck` checks all TypeScript sources.
+3. `npm test -- --reporter=verbose` runs the API, concurrency, time-zone and React UI tests.
+4. `npm run build` creates both production bundles.
+5. A shell check confirms the client HTML, JavaScript and CSS assets and the compiled server entry exist and are non-empty.
+6. The `dist/` output is attached to the run as the `campus-rooms-build-<commit>` artifact for seven days.
+
+The workflow is a regression gate, not a replacement for the browser walkthrough. The React tests use a mocked `fetch`; a green run proves that the production bundles were created, not that they were deployed or manually exercised in a browser.
+
 ## Project layout
 
 ```text
