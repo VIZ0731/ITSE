@@ -81,9 +81,31 @@ export function formatOsloRange(startsAt: string, endsAt: string): string {
   return `${formatOslo(startsAt)} – ${formatOslo(endsAt)}`;
 }
 
-export function osloDateTimeToIso(date: string, time: string): string | null {
+export type OsloDateTimeResolution =
+  | { ok: true; iso: string; occurrence: 'unique' | 'earlier' }
+  | { ok: false; reason: 'missing' | 'invalid' | 'nonexistent' };
+
+const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_SHAPE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+export function resolveOsloDateTime(date: string, time: string): OsloDateTimeResolution {
+  if (!date || !time) return { ok: false, reason: 'missing' };
+  if (!DATE_SHAPE.test(date) || !TIME_SHAPE.test(time)) return { ok: false, reason: 'invalid' };
   const value = DateTime.fromISO(`${date}T${time}`, { zone: OSLO_ZONE });
-  return value.isValid ? value.toUTC().toISO() : null;
+  if (!value.isValid) return { ok: false, reason: 'invalid' };
+  if (value.toFormat('yyyy-MM-dd') !== date || value.toFormat('HH:mm') !== time) {
+    return { ok: false, reason: 'nonexistent' };
+  }
+  const occurrences = value.getPossibleOffsets().sort((a, b) => a.toMillis() - b.toMillis());
+  const earlier = occurrences.length > 1 ? occurrences[0] : undefined;
+  const iso = (earlier ?? value).toUTC().toISO();
+  if (!iso) return { ok: false, reason: 'invalid' };
+  return { ok: true, iso, occurrence: earlier ? 'earlier' : 'unique' };
+}
+
+export function osloDateTimeToIso(date: string, time: string): string | null {
+  const resolved = resolveOsloDateTime(date, time);
+  return resolved.ok ? resolved.iso : null;
 }
 
 export function defaultBookingDate(): string {

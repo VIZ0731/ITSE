@@ -6,7 +6,7 @@ import {
   defaultBookingDate,
   formatOsloRange,
   OSLO_ZONE,
-  osloDateTimeToIso,
+  resolveOsloDateTime,
   type Booking,
   type Room,
 } from '../api';
@@ -31,13 +31,25 @@ export function BookingForm({ rooms, initialRoomId, onBooked }: Props) {
     if (submitting) return;
     setError('');
     setSuccess('');
-    const startsAt = osloDateTimeToIso(date, startTime);
-    const endsAt = osloDateTimeToIso(date, endTime);
-    if (!roomId || !startsAt || !endsAt) {
-        setError('Choose a room, date, start time and end time.');
+    if (!roomId) {
+      setError('Choose a room, date, start time and end time.');
       return;
     }
-    if (DateTime.fromISO(endsAt).toMillis() <= DateTime.fromISO(startsAt).toMillis()) {
+    const startsAt = resolveOsloDateTime(date, startTime);
+    const endsAt = resolveOsloDateTime(date, endTime);
+    if (!startsAt.ok) {
+      setError(startsAt.reason === 'nonexistent'
+        ? `Europe/Oslo clocks skip from 02:00 to 03:00 on ${date}. ${startTime} does not exist that day; choose a time outside the gap.`
+        : 'Choose a room, date, start time and end time.');
+      return;
+    }
+    if (!endsAt.ok) {
+      setError(endsAt.reason === 'nonexistent'
+        ? `Europe/Oslo clocks skip from 02:00 to 03:00 on ${date}. ${endTime} does not exist that day; choose a time outside the gap.`
+        : 'Choose a room, date, start time and end time.');
+      return;
+    }
+    if (DateTime.fromISO(endsAt.iso).toMillis() <= DateTime.fromISO(startsAt.iso).toMillis()) {
       setError('The end time must be later than the start time.');
       return;
     }
@@ -45,9 +57,12 @@ export function BookingForm({ rooms, initialRoomId, onBooked }: Props) {
     try {
       const result = await api<{ booking: Booking }>('/api/bookings', {
         method: 'POST',
-        body: JSON.stringify({ roomId, startsAt, endsAt }),
+        body: JSON.stringify({ roomId, startsAt: startsAt.iso, endsAt: endsAt.iso }),
       });
-      setSuccess(`Booking confirmed for ${result.booking.roomName}: ${formatOsloRange(result.booking.startsAt, result.booking.endsAt)}.`);
+      const repeatedHour = startsAt.occurrence === 'earlier' || endsAt.occurrence === 'earlier'
+        ? ' Europe/Oslo clocks go back on this date; the earlier occurrence (UTC+02:00) was used for the repeated local time.'
+        : '';
+      setSuccess(`Booking confirmed for ${result.booking.roomName}: ${formatOsloRange(result.booking.startsAt, result.booking.endsAt)}.${repeatedHour}`);
       onBooked(result.booking);
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'booking_overlap') {

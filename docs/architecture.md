@@ -47,7 +47,7 @@ This design is enough for the local demo. A larger deployment would need a share
 
 `GET /api/rooms` returns active rooms. In the UI, selecting a room opens the booking form below the room cards. Switching rooms resets the form because it is keyed by room ID.
 
-The form uses Europe/Oslo for date and time inputs. Luxon converts them to UTC instants before sending `POST /api/bookings`. The server validates the fields, checks that the room exists and is active, checks that the start is in the future, and inserts the booking with the student ID taken from the session.
+The form uses Europe/Oslo for date and time inputs. Before sending `POST /api/bookings`, the client resolves the wall-clock values with Luxon. A nonexistent spring-forward time is rejected in the form: it is not shifted forward or sent. A repeated autumn time uses its earlier occurrence (UTC+02:00), and the confirmation names that choice. Ordinary times convert directly to UTC instants. The server validates the fields, checks that the room exists and is active, checks that the start is in the future, and inserts the booking with the student ID taken from the session.
 
 If the time overlaps another booking, the API returns 409 with code `booking_overlap`. The form shows an alert and keeps the selected room, date and times. Other errors show the API message or a generic network error. A successful booking shows a confirmation with the room and Oslo time range.
 
@@ -66,7 +66,15 @@ The cancel button opens an inline confirmation in the booking row instead of usi
 - Oslo uses UTC+1 in winter and UTC+2 in summer. The conversion uses the IANA rules supplied by Luxon.
 - A booking is shown with one date if it stays on the same Oslo day, otherwise the start and end dates are both shown.
 
-The server compares stored instants rather than local strings. DST transitions where a local time is missing or repeated are left to Luxon and are not separately tested.
+The server compares stored instants rather than local strings. Clients must send explicit offsets; a bare local datetime remains a validation error. That means an autumn local time sent with `+02:00` and the same wall time sent with `+01:00` are two different instants to the API.
+
+The browser's resolution rules are explicit in `resolveOsloDateTime()` in `src/client/api.ts`:
+
+- A time in the spring-forward gap has no occurrence and is rejected with an inline error. The form keeps its values so the student can choose another time.
+- A time repeated when clocks fall back has two occurrences. The client selects the earlier one (`+02:00` before the change) and includes a visible note in the booking confirmation.
+- A unique valid time has one occurrence and is converted normally.
+
+The automated checks use the Oslo spring transition on 31 March 2030 and the autumn transition on 27 October 2030. Those dates exercise both UTC+1/UTC+2 offsets and the gap/repeated-hour rules. This is a policy for the Oslo booking form, not a claim to cover every time zone or every possible user-supplied offset.
 
 ## Frontend
 
@@ -82,7 +90,7 @@ Tests are in `tests/`:
 
 - `api.test.ts` uses Supertest and an in-memory database for routes, validation, sessions, ownership and cancellation.
 - `concurrency.test.ts` starts two apps on one temporary database and checks that only one of two overlapping requests succeeds. It also tries a direct SQL insert that would bypass the routes.
-- `time.test.ts` checks Oslo conversions and formatting.
-- `ui.test.tsx` renders React components with Testing Library and mocked `fetch`. It covers login/logout, room errors, booking conflicts, pending submissions and cancellation.
+- `time.test.ts` checks Oslo conversions, formatting, rejection of the spring gap and selection of the earlier autumn occurrence.
+- `ui.test.tsx` renders React components with Testing Library and mocked `fetch`. It covers login/logout, room errors, booking conflicts, pending submissions, cancellation, and the spring-gap and repeated-hour behaviour at form level.
 
 The UI tests do not check CSS or a real network. Before delivery the built app was also run in Microsoft Edge against the real Express API. That was one local browser, not a cross-browser or load test.

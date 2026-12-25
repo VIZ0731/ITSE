@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatOsloRange, osloDateTimeToIso } from '../src/client/api';
+import { formatOsloRange, osloDateTimeToIso, resolveOsloDateTime } from '../src/client/api';
 
 describe('Europe/Oslo booking time conversion', () => {
   it('converts winter local time from UTC+1 to UTC', () => {
@@ -16,6 +16,27 @@ describe('Europe/Oslo booking time conversion', () => {
     expect(osloDateTimeToIso('', '10:00')).toBeNull();
     expect(osloDateTimeToIso('2030-01-20', '')).toBeNull();
     expect(osloDateTimeToIso('2030-02-31', '10:00')).toBeNull();
+  });
+
+  it('rejects a nonexistent spring wall time instead of shifting it forward', () => {
+    expect(resolveOsloDateTime('2030-03-31', '02:30')).toEqual({ ok: false, reason: 'nonexistent' });
+    expect(osloDateTimeToIso('2030-03-31', '02:30')).toBeNull();
+    expect(osloDateTimeToIso('2030-03-31', '01:59')).toBe('2030-03-31T00:59:00.000Z');
+    expect(osloDateTimeToIso('2030-03-31', '03:30')).toBe('2030-03-31T01:30:00.000Z');
+  });
+
+  it('uses the earlier occurrence of a repeated autumn wall time and says so', () => {
+    expect(resolveOsloDateTime('2030-10-27', '02:30')).toEqual({
+      ok: true,
+      iso: '2030-10-27T00:30:00.000Z',
+      occurrence: 'earlier',
+    });
+    expect(osloDateTimeToIso('2030-10-27', '02:30')).toBe('2030-10-27T00:30:00.000Z');
+    expect(resolveOsloDateTime('2030-10-27', '03:30')).toEqual({
+      ok: true,
+      iso: '2030-10-27T02:30:00.000Z',
+      occurrence: 'unique',
+    });
   });
 
   it('formats a same-day stay once and keeps both dates across midnight', () => {

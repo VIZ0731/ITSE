@@ -126,6 +126,37 @@ describe('room catalogue and booking validation', () => {
     expect(response.body.booking.id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('keeps explicit Oslo offsets distinct for a spring transition and a repeated autumn wall time', async () => {
+    const agent = await signInAs();
+    const spring = await agent
+      .post('/api/bookings')
+      .send({ roomId: FJORD, startsAt: '2030-03-31T01:30:00+01:00', endsAt: '2030-03-31T03:30:00+02:00' })
+      .expect(201);
+    expect(spring.body.booking).toMatchObject({
+      startsAt: '2030-03-31T00:30:00.000Z',
+      endsAt: '2030-03-31T01:30:00.000Z',
+      status: 'active',
+    });
+
+    const earlier = await agent
+      .post('/api/bookings')
+      .send({ roomId: BIRCH, startsAt: '2030-10-27T02:30:00+02:00', endsAt: '2030-10-27T02:45:00+02:00' })
+      .expect(201);
+    expect(earlier.body.booking).toMatchObject({
+      startsAt: '2030-10-27T00:30:00.000Z',
+      endsAt: '2030-10-27T00:45:00.000Z',
+    });
+
+    const later = await agent
+      .post('/api/bookings')
+      .send({ roomId: BIRCH, startsAt: '2030-10-27T02:30:00+01:00', endsAt: '2030-10-27T02:45:00+01:00' })
+      .expect(201);
+    expect(later.body.booking).toMatchObject({
+      startsAt: '2030-10-27T01:30:00.000Z',
+      endsAt: '2030-10-27T01:45:00.000Z',
+    });
+  });
+
   it.each([
     ['an empty body', {}],
     ['a non-UUID room', validBooking({ roomId: 'not-a-room' })],
