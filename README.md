@@ -119,7 +119,7 @@ docs/
   api-contract.md        endpoints and response formats
   setup-guide.md         setup, reset and troubleshooting
   verification-checklist.md  checks and manual test steps
-  diagrams/              runtime, data-model, concurrency and lifecycle diagrams
+  diagrams/              six final-system diagrams and their reproducible generator
 scripts/reset-db.mjs     removes and recreates the database
 ```
 
