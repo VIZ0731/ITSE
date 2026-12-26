@@ -111,7 +111,8 @@ tests/
   staff.test.ts          roles, room maintenance, closures, staff cancellation and audit checks
   concurrency.test.ts    overlap checks with two app instances
   time.test.ts           Oslo time conversion and formatting
-  ui.test.tsx            React workflows with a mocked fetch
+  ui.test.tsx            student React workflows with a mocked fetch
+  staff-ui.test.tsx      rendered staff workflow with a stateful API stub
 docs/
   architecture.md        components, data model and booking rules
   api-contract.md        endpoints and response formats
