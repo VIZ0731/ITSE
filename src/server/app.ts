@@ -13,6 +13,7 @@ import {
   type BookingRow,
   type BookingStatus,
   createSession,
+  deleteExpiredSessions,
   deleteSession,
   findStudentByCredentials,
   findStudentBySession,
@@ -180,6 +181,7 @@ export function createApp(options: AppOptions = {}) {
   const now = options.now ?? Date.now;
   const sessionTtlMs = options.sessionTtlMs ?? 8 * 60 * 60 * 1000;
   const db: DatabaseSync = openDatabase(options.databasePath ?? ':memory:');
+  deleteExpiredSessions(db, now());
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '32kb' }));

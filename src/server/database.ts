@@ -345,7 +345,7 @@ export function createSession(
   now: number,
 ): string {
   const token = randomBytes(32).toString('hex');
-  db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
+  deleteExpiredSessions(db, now);
   db.prepare('INSERT INTO sessions (token_hash, student_id, expires_at) VALUES (?, ?, ?)').run(
     hashToken(token),
     studentId,
@@ -359,6 +359,7 @@ export function findStudentBySession(
   token: string,
   now: number,
 ): Student | undefined {
+  deleteExpiredSessions(db, now);
   const row = db
     .prepare(
       `SELECT s.id, s.email, s.full_name, s.role
@@ -368,6 +369,11 @@ export function findStudentBySession(
     )
     .get(hashToken(token), now) as StudentRow | undefined;
   return row ? { id: row.id, email: row.email, fullName: row.full_name, role: row.role } : undefined;
+}
+
+export function deleteExpiredSessions(db: DatabaseSync, now: number): number {
+  const result = db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
+  return Number(result.changes);
 }
 
 export function deleteSession(db: DatabaseSync, token: string): void {
