@@ -9,21 +9,23 @@ This page lists what was actually run. The app is a local course project; these 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` | Passed with no TypeScript errors |
-| `npm test` | 4 test files passed, 43 tests passed |
+| `npm test` | 6 test files passed, 51 tests passed |
 | `npm run build` | Typecheck, Vite client build and esbuild server build passed |
 
-The 43 tests are split as follows:
+The 51 tests are split as follows:
 
 - `tests/api.test.ts`: 27 tests for sign-in, sessions, room listing, booking validation, overlap responses, ownership, cancellation, history, explicit-offset transition instants and file persistence.
+- `tests/staff.test.ts`: 7 Express and SQLite integration tests for roles, room management, closures, staff cancellation and audit history.
 - `tests/concurrency.test.ts`: 3 tests. Two app instances share a temporary SQLite file and send overlapping requests together. One succeeds and one gets a conflict. A direct SQL insert is also rejected.
 - `tests/time.test.ts`: 6 tests for Oslo winter and summer conversion, invalid input, date formatting, rejection of the nonexistent spring time and selection of the earlier autumn occurrence.
 - `tests/ui.test.tsx`: 7 tests with Testing Library and a mocked `fetch`. They cover login and logout, room loading and error states, local time validation, a 409 response keeping the form values, disabled controls while submitting, creating and cancelling a booking, refreshing history, blocking a spring-gap submission, and showing the repeated-hour confirmation with the earlier UTC instant.
+- `tests/staff-ui.test.tsx`: 1 rendered staff workspace workflow using a stateful API stub. It covers adding and editing a room, taking a room offline, restoring it, scheduling maintenance, rejecting a spring DST gap before a request, staff cancellation with a reason, the student-visible reason and audit filtering.
 
 The UI tests run in jsdom with mocked network calls. They do not test CSS layout or real HTTP.
 
 ## Continuous integration
 
-The [Verify build workflow](../.github/workflows/verify.yml) repeats the three automated checks on Ubuntu using Node.js 24.22.3. It installs from the lockfile, then runs typecheck, all four test files and the production build as separate steps. After the build it checks that the client HTML, JavaScript and CSS assets and the compiled server entry are present and non-empty. The `dist/` directory is uploaded as a run artifact and expires after seven days.
+The [Verify build workflow](../.github/workflows/verify.yml) repeats the three automated checks on Ubuntu using Node.js 24.22.3. It installs from the lockfile, then runs typecheck, all six test files and the production build as separate steps. After the build it checks that the client HTML, JavaScript and CSS assets and the compiled server entry are present and non-empty. The `dist/` directory is uploaded as a run artifact and expires after seven days.
 
 The workflow covers every pushed branch and pull requests to `main`. A green run therefore protects the same check matrix from fresh-machine setup, but still does not turn the mocked UI tests into a real browser or HTTP test.
 
@@ -87,6 +89,6 @@ Those items were outside the scope of this local demo. SQLite, sample accounts a
 
 ## Staff workspace checks added 26 December 2026
 
-The staff extension passes typecheck, production client/server builds and 50 tests in five files: API 27, staff integration 7, concurrency 3, Oslo time 6 and React UI 7. The seven new integration cases use the real Express app and in-memory SQLite, not mocked repositories. They verify that staff cannot create personal bookings, students receive 403 from management routes, room validation and duplicate names, room deactivation cancelling only upcoming bookings, reasons retained in student history, audit immutability at the SQLite layer, maintenance cancellation and adjacent-interval rules, ended-window revocation refusal, idempotent staff cancellation and audit summaries/details.
+The staff extension passes typecheck, production client/server builds and 51 tests in six files: API 27, staff integration 7, concurrency 3, Oslo time 6, student UI 7 and staff UI 1. The seven integration cases use the real Express app and in-memory SQLite, not mocked repositories. They verify that staff cannot create personal bookings, students receive 403 from management routes, room validation and duplicate names, room deactivation cancelling only upcoming bookings, reasons retained in student history, audit immutability at the SQLite layer, maintenance cancellation and adjacent-interval rules, ended-window revocation refusal, idempotent staff cancellation and audit summaries/details. The rendered staff UI case drives the component through a stateful fetch stub; it protects interaction and disabled states but still does not exercise real HTTP or CSS.
 
-The compiled Express server was started against a fresh temporary database and returned `{"status":"ok"}` from `/api/health`; the headless-browser screenshot run was not executed after its permission request was declined. Therefore no claim is made here about a completed visual browser pass for the staff workspace. Its React component is covered by typecheck/build but not yet by a dedicated rendered UI test. Configuration, API examples and design notes are in [setup-guide.md](setup-guide.md), [api-contract.md](api-contract.md) and [architecture.md](architecture.md).
+The compiled Express server was started against a fresh temporary database and returned `{"status":"ok"}` from `/api/health`; the headless-browser screenshot run was not executed after its permission request was declined. Therefore no claim is made here about a completed visual browser pass for the staff workspace. Configuration, API examples and design notes are in [setup-guide.md](setup-guide.md), [api-contract.md](api-contract.md) and [architecture.md](architecture.md).
