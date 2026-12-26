@@ -14,14 +14,16 @@ The schema is created and seeded in `src/server/database.ts` when the server sta
 
 | Table | Fields |
 | --- | --- |
-| `students` | `id`, `email`, `full_name`, `password_hash` |
+| `students` | `id`, `email`, `full_name`, `password_hash`, `role` |
 | `rooms` | `id`, `name`, `capacity`, `location`, `is_active` |
-| `bookings` | `id`, `room_id`, `student_id`, `starts_at`, `ends_at`, `status`, `created_at`, `cancelled_at` |
+| `bookings` | `id`, `room_id`, `student_id`, `starts_at`, `ends_at`, `status`, `created_at`, `cancelled_at`, `cancellation_reason` |
 | `sessions` | `token_hash`, `student_id`, `expires_at` |
+| `room_closures` | `id`, `room_id`, `starts_at`, `ends_at`, `reason`, `created_by`, `created_at`, `revoked_at`, `revoked_by` |
+| `audit_events` | `id`, `occurred_at`, `actor_id` plus actor name and email snapshots, `action`, `entity_type`, `entity_id`, `summary`, `details` |
 
 Times are stored as Unix milliseconds in UTC. A booking is either `active` or `cancelled`. Check constraints reject an end time that is not after the start time, and require `cancelled_at` to be set exactly when the status is `cancelled`.
 
-There is no migration tool. During development the local database can be recreated with `npm run db:reset`.
+There is no separate migration CLI. `createApp()` checks the existing columns when it opens a database and adds `students.role` or `bookings.cancellation_reason` in place when needed. For a clean local database, stop the server and run `npm run db:reset`.
 
 The seeded rooms are Aurora Meeting Room (8), Birch Group Room (6) and Fjord Study Room (4). A fourth inactive room is kept in the database but is not shown or bookable.
 

@@ -29,12 +29,13 @@ Database: C:\...\itse-delivery\data\campus.db
 
 ## Demo accounts
 
-Both accounts use the password `DemoPass123!`.
+The three demo accounts use the password `DemoPass123!`.
 
 | Name | Email |
 | --- | --- |
 | Alice Demo | alice@demo.itse.test |
 | Bob Demo | bob@demo.itse.test |
+| Morgan Staff | staff@demo.itse.test |
 
 These are sample accounts shown on the login page. The app binds to localhost and is intended for local use.
 

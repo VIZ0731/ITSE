@@ -227,18 +227,14 @@ def chip(draw: ImageDraw.ImageDraw, x: int, y: int, text: str, fill: str, outlin
     return x + width
 
 
-# ---------------------------------------------------------------------------
-# 1. Runtime / component architecture
-# ---------------------------------------------------------------------------
 def runtime_architecture() -> None:
     height = 1590
     image, draw = canvas(
-        "Campus Rooms — final runtime and component architecture",
+        "Campus Rooms: final runtime and component architecture",
         "Same-origin React 19 client, Express 5 API and embedded SQLite in one Node.js 24 process",
         height,
     )
 
-    # Browser
     draw.rounded_rectangle((55, 160, 1865, 520), radius=24, fill=BLUE_PALE, outline=BLUE, width=4)
     text_block(draw, 90, 183, "Browser · React 19 single-page application", size=33, color=BLUE, bold=True)
     text_block(
@@ -265,7 +261,6 @@ def runtime_architecture() -> None:
         fill=WHITE, outline=GREEN, title_color=GREEN, title_size=26, body_size=21,
     )
 
-    # Browser -> API
     arrow(draw, [(500, 520), (500, 610)], color=BLUE, both=True, width=5)
     text_block(
         draw, 535, 538,
@@ -273,7 +268,6 @@ def runtime_architecture() -> None:
         size=22, color=BLUE, max_width=1300,
     )
 
-    # Express container
     draw.rounded_rectangle((55, 615, 1240, 1195), radius=24, fill="#f6f9fc", outline=BLUE, width=4)
     text_block(draw, 88, 638, "Express 5 API · src/server/app.ts", size=32, color=BLUE, bold=True)
     text_block(
@@ -320,7 +314,6 @@ def runtime_architecture() -> None:
     arrow(draw, [(1240, 790), (1298, 790)], color=BLUE, both=True, width=5)
     arrow(draw, [(1240, 1040), (1298, 1040)], color=BLUE, both=True, width=5)
 
-    # SQLite container
     draw.rounded_rectangle((1300, 615, 1865, 1195), radius=24, fill=GREEN_PALE, outline=GREEN, width=4)
     text_block(draw, 1326, 638, "SQLite · src/server/database.ts", size=31, color=GREEN, bold=True)
     text_block(draw, 1326, 688, "node:sqlite · WAL · foreign_keys ON · busy_timeout 5 s · default data/campus.db", size=21, color=MUTED, max_width=510)
@@ -341,7 +334,6 @@ def runtime_architecture() -> None:
     text_block(draw, 1326, 1002, "On createApp(): migrate role / reason columns, seed demo data, sweep expired sessions.", size=21, color=GREEN, max_width=510)
     text_block(draw, 1326, 1086, "Transactions + triggers own the final write invariants.", size=23, color=GREEN, bold=True, max_width=510)
 
-    # Startup / runtime invariants
     card(
         draw, (55, 1235, 935, 1538), "Cross-cutting startup and identity work",
         [
@@ -365,28 +357,20 @@ def runtime_architecture() -> None:
     image.save(OUT / "architecture-runtime.png")
 
 
-# ---------------------------------------------------------------------------
-# 2. Final physical data model
-# ---------------------------------------------------------------------------
 def data_model() -> None:
     height = 1650
     image, draw = canvas(
-        "Campus Rooms — final physical data model",
+        "Campus Rooms: final physical data model",
         "Six SQLite tables from src/server/database.ts · keys, constraints, indexes and cross-table rules",
         height,
     )
 
-    # Relationship edges first so the entity cards sit over their endpoints.
-    # students 1:N sessions (vertical in left column)
     arrow(draw, [(340, 645), (340, 852)], color=BLUE, width=4, head=20)
     draw.text((362, 785), "1 : N · sessions · ON DELETE CASCADE", font=font(22, bold=True), fill=BLUE)
-    # students 1:N bookings (orthogonal through the inter-row gap)
     arrow(draw, [(520, 645), (520, 742), (735, 742), (735, 852)], color=BLUE, width=4, head=20)
     draw.text((540, 690), "1 : N · student_id · RESTRICT", font=font(22, bold=True), fill=BLUE)
-    # rooms 1:N bookings
     arrow(draw, [(980, 645), (980, 852)], color=BLUE, width=4, head=20)
     draw.text((1004, 785), "1 : N · bookings.room_id · RESTRICT", font=font(22, bold=True), fill=BLUE)
-    # rooms 1:N room_closures
     arrow(draw, [(1200, 645), (1200, 760), (1620, 760), (1620, 852)], color=GREEN, width=4, head=20)
     draw.text((1238, 700), "1 : N · room_closures · RESTRICT", font=font(22, bold=True), fill=GREEN)
 
@@ -471,13 +455,10 @@ def data_model() -> None:
     image.save(OUT / "data-model-er.png")
 
 
-# ---------------------------------------------------------------------------
-# 3. Access-control and session map
-# ---------------------------------------------------------------------------
 def access_control() -> None:
     height = 1350
     image, draw = canvas(
-        "Campus Rooms — access control and session map",
+        "Campus Rooms: access control and session map",
         "The role of the authenticated account determines every server-side route decision; client navigation is not a security boundary",
         height,
     )
@@ -527,7 +508,6 @@ def access_control() -> None:
         y += row_h
     draw.rectangle((60, 250, 1860, y), outline=LINE, width=2)
 
-    # Session flow cards
     top = 980
     card(draw, (60, top, 650, 1215), "1 · Login issues a revocable session", [
         "Verify case-insensitive email + scrypt hash.",
@@ -548,13 +528,10 @@ def access_control() -> None:
     image.save(OUT / "access-control-map.png")
 
 
-# ---------------------------------------------------------------------------
-# 4. Concurrency sequence
-# ---------------------------------------------------------------------------
 def concurrency() -> None:
     height = 1130
     image, draw = canvas(
-        "Concurrent booking requests — final server and database path",
+        "Concurrent booking requests: final server and database path",
         "Two student sessions submit the same room and interval; both pass authentication and request-shape validation",
         height,
     )
@@ -596,13 +573,10 @@ def concurrency() -> None:
     image.save(OUT / "booking-concurrency.png")
 
 
-# ---------------------------------------------------------------------------
-# 5. Staff maintenance transaction
-# ---------------------------------------------------------------------------
 def staff_transaction() -> None:
     height = 1650
     image, draw = canvas(
-        "Staff maintenance write — one SQLite transaction",
+        "Staff maintenance write: one SQLite transaction",
         "POST /api/staff/closures in src/server/app.ts · the closure, affected cancellations and audit records commit together",
         height,
     )
@@ -629,7 +603,7 @@ def staff_transaction() -> None:
         draw.text((mid - width / 2, y - 32), label, font=fnt, fill=color if bold else INK)
 
     message(325, 0, 1, "POST /api/staff/closures { roomId, startsAt, endsAt, reason }")
-    bottom = centered_box(draw, 675, 365, 660, "Guard and validate before the transaction", ["Staff role required (401 / 403). UUID, explicit-offset instants, reason 2–200 chars, future start, endsAt > startsAt."], fill=PURPLE_PALE, outline=PURPLE, body_size=21)
+    bottom = centered_box(draw, 675, 365, 660, "Guard and validate before the transaction", ["Staff role required (401 / 403). UUID, explicit-offset instants, reason 2-200 chars, future start, endsAt > startsAt."], fill=PURPLE_PALE, outline=PURPLE, body_size=21)
     y_begin = bottom + 60
     message(y_begin, 1, 2, "BEGIN IMMEDIATE acquires writer lock", GREEN)
     bottom = centered_box(draw, 1250, y_begin + 40, 690, "Checks under the lock", ["Room exists and is active. No other unrevoked closure for this room overlaps the proposed half-open interval."], fill=GREEN_PALE, outline=GREEN, title_color=GREEN, body_size=21)
@@ -652,18 +626,14 @@ def staff_transaction() -> None:
     image.save(OUT / "staff-maintenance-transaction.png")
 
 
-# ---------------------------------------------------------------------------
-# 6. Booking and maintenance state
-# ---------------------------------------------------------------------------
 def states() -> None:
     height = 1530
     image, draw = canvas(
-        "Booking and maintenance states — final system",
+        "Booking and maintenance states: final system",
         "Active occupancy is explicit; cancellation keeps history; unrevoked closures block new occupancy",
         height,
     )
 
-    # Booking state boxes share the same vertical span as the transition lanes.
     card(draw, (70, 185, 560, 520), "Booking · active", [
         "status = 'active'",
         "cancelled_at IS NULL",
@@ -693,7 +663,6 @@ def states() -> None:
         width2 = draw.textlength(note, font=fnt2)
         draw.text((960 - width2 / 2, y + 19), note, font=fnt2, fill=MUTED)
 
-    # Rebooking is creation of a new row, drawn as a distinct dashed return path.
     arrow(draw, [(1605, 520), (1605, 665), (315, 665), (315, 524)], color=BLUE, width=4, dashed=True, head=20)
     title = "Rebooking released time creates a new Active row"
     tf = font(25, bold=True)

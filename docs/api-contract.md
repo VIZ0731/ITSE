@@ -143,7 +143,7 @@ Request:
 }
 ```
 
-The example expresses 10:00–11:00 Oslo winter time. Offsets are accepted; the server normalizes to UTC and returns `2030-01-16T09:00:00.000Z` through `10:00:00.000Z`. A local string without offset, such as `2030-01-16T10:00`, is invalid, as is a date-only string or numeric timestamp.
+The example is 10:00 to 11:00 in Oslo winter time. Offsets are accepted; the server normalizes to UTC and returns `2030-01-16T09:00:00.000Z` through `10:00:00.000Z`. A local string without offset, such as `2030-01-16T10:00`, is invalid, as is a date-only string or numeric timestamp.
 
 #### Daylight-saving boundaries
 
@@ -174,7 +174,7 @@ Validation and conflict conditions:
 
 On success, `201 { "booking": { ... } }` contains the authenticated student's ID, active status, server timestamps, and joined room name/location. The frontend is not allowed to specify an owner, status, or creation time.
 
-Intervals touch at endpoints without overlapping: if 10:00–12:00 exists, both 08:00–10:00 and 12:00–14:00 can be created in that room. One minute of intersection is enough to reject. Cancelled rows do not participate.
+Intervals touch at endpoints without overlapping: if 10:00 to 12:00 exists, both 08:00 to 10:00 and 12:00 to 14:00 can be created in that room. One minute of intersection is enough to reject. Cancelled rows do not participate.
 
 ### `GET /api/bookings/me`
 
