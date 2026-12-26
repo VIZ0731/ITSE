@@ -91,4 +91,13 @@ Those items were outside the scope of this local demo. SQLite, sample accounts a
 
 The staff extension passes typecheck, production client/server builds and 51 tests in six files: API 27, staff integration 7, concurrency 3, Oslo time 6, student UI 7 and staff UI 1. The seven integration cases use the real Express app and in-memory SQLite, not mocked repositories. They verify that staff cannot create personal bookings, students receive 403 from management routes, room validation and duplicate names, room deactivation cancelling only upcoming bookings, reasons retained in student history, audit immutability at the SQLite layer, maintenance cancellation and adjacent-interval rules, ended-window revocation refusal, idempotent staff cancellation and audit summaries/details. The rendered staff UI case drives the component through a stateful fetch stub; it protects interaction and disabled states but still does not exercise real HTTP or CSS.
 
-The compiled Express server was started against a fresh temporary database and returned `{"status":"ok"}` from `/api/health`; the headless-browser screenshot run was not executed after its permission request was declined. Therefore no claim is made here about a completed visual browser pass for the staff workspace. Configuration, API examples and design notes are in [setup-guide.md](setup-guide.md), [api-contract.md](api-contract.md) and [architecture.md](architecture.md).
+### Real Edge visual smoke check
+
+The production bundle was started as one compiled Node process on a fresh temporary SQLite database. I signed in through Microsoft Edge as `staff@demo.itse.test` and checked the rendered Staff workspace. The pass confirmed:
+
+1. role-aware navigation shows only Staff workspace and the account is Morgan Staff; the Rooms tab reports 4 rooms and renders the add form plus existing room cards;
+2. Maintenance renders its room, date, start, end and reason controls and explains the Oslo DST rule;
+3. Reservations renders the status filter and its empty-state message on the fresh database;
+4. Audit log renders its filter and explains append-only recording; it is empty before any staff write.
+
+The four full-window captures are [Rooms](evidence/staff-workspace-edge.png), [Maintenance](evidence/staff-maintenance-edge.png), [Reservations](evidence/staff-reservations-edge.png) and [Audit log](evidence/staff-audit-edge.png). This was a visual and navigation smoke check in one desktop Edge viewport with no staff write performed in that browser session; state-changing staff behaviour is covered by the integration and rendered-component tests above. It is not a cross-browser or CSS regression matrix. Configuration, API examples and design notes are in [setup-guide.md](setup-guide.md), [api-contract.md](api-contract.md) and [architecture.md](architecture.md).
