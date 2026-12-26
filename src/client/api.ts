@@ -1,11 +1,13 @@
 import { DateTime } from 'luxon';
 
-export type View = 'rooms' | 'bookings' | 'help';
+export type View = 'rooms' | 'bookings' | 'help' | 'staff';
+export type Role = 'student' | 'staff';
 
 export interface Student {
   id: string;
   email: string;
   fullName: string;
+  role: Role;
 }
 
 export interface Room {
@@ -27,6 +29,36 @@ export interface Booking {
   status: 'active' | 'cancelled';
   createdAt: string;
   cancelledAt: string | null;
+  cancellationReason?: string | null;
+}
+
+export interface StaffBooking extends Booking {
+  studentName: string;
+  studentEmail: string;
+}
+
+export interface RoomClosure {
+  id: string;
+  roomId: string;
+  roomName: string;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+export interface AuditEvent {
+  id: string;
+  occurredAt: string;
+  actor: { id: string; fullName: string; email: string };
+  action: string;
+  entityType: 'room' | 'booking' | 'maintenance';
+  entityId: string;
+  summary: string;
+  details: Record<string, unknown>;
 }
 
 export class ApiError extends Error {

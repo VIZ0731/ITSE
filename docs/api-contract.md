@@ -226,3 +226,26 @@ curl -b cookies.txt http://127.0.0.1:3000/api/bookings/me
 ```
 
 The dates in the example are in the future relative to this course demo's 2026 evaluation period. The server clock, not the browser clock, decides whether a start is past.
+
+## Staff workspace routes
+
+The seeded staff account is `staff@demo.itse.test` with password `DemoPass123!`. Login and `/api/auth/me` return `role: "student"` or `"staff"`. Every route below requires a staff session: an anonymous caller gets `401`, a student gets `403 forbidden`. The student booking routes reject staff sessions with `403`.
+
+| Method and path | Request | Result |
+| --- | --- | --- |
+| `GET /api/staff/rooms` | none | All rooms including hidden ones |
+| `POST /api/staff/rooms` | `name`, `capacity`, `location` | `201` room; duplicate name `409 room_name_taken` |
+| `PATCH /api/staff/rooms/:id` | Any of `name`, `capacity`, `location` | Updated room; `404 room_not_found` |
+| `PATCH /api/staff/rooms/:id/status` | `isActive`, optional `reason` | Room and count of cancelled upcoming bookings |
+| `GET /api/staff/closures` | none | Unrevoked maintenance windows, soonest first |
+| `POST /api/staff/closures` | `roomId`, `startsAt`, `endsAt`, `reason` | `201` closure and count of cancelled overlaps |
+| `PATCH /api/staff/closures/:id/revoke` | none | Idempotent revocation; ended window is `409 closure_ended` |
+| `GET /api/staff/bookings` | none | All reservations with student name/email and cancellation reason |
+| `PATCH /api/staff/bookings/:id/cancel` | `reason` | Cancelled booking; repeat is idempotent |
+| `GET /api/staff/audit` | none | Newest 100 staff actions with actor and JSON details |
+
+Room names are 2-80 characters and unique ignoring case; capacity is an integer from 1 to 100; location is 2-120 characters. Closure and cancellation reasons are trimmed and must be 2-200 characters. Maintenance timestamps use the same explicit-offset rule as bookings and must be entirely in the future. Active closures cannot overlap; adjacent intervals are allowed. A new student booking overlapping an active closure returns `409 room_maintenance` with the staff reason in the message.
+
+Taking a room offline cancels its active bookings whose end is after the server's current time, sets each `cancellationReason`, writes one `booking.cancelled` audit row per booking and one `room.status_changed` row, all in one transaction. Restoring a room changes only `is_active`; cancelled history stays cancelled. Scheduling a closure similarly cancels overlapping active bookings and appends one audit row per cancellation plus `maintenance.scheduled`. Removing a window does not restore those reservations.
+
+Audit actions are `room.created`, `room.updated`, `room.status_changed`, `maintenance.scheduled`, `maintenance.revoked` and `booking.cancelled`. `details` records the changed room fields, before/after values or cancellation cause. The API exposes no update or delete operation for audit events, and SQLite triggers abort direct `UPDATE` or `DELETE` on `audit_events` with `audit_immutable`.

@@ -34,7 +34,7 @@ export function LoginScreen({ onLogin }: Props) {
       <section className="login-card" aria-labelledby="signin-title">
         <p className="brand">Campus Rooms</p>
         <h1 id="signin-title">Welcome back</h1>
-        <p className="muted">Sign in to book a study room.</p>
+        <p className="muted">Sign in to book a study room or manage the campus workspace.</p>
         <form onSubmit={handleSubmit} noValidate>
           <label htmlFor="login-email">Email</label>
           <input
@@ -67,7 +67,8 @@ export function LoginScreen({ onLogin }: Props) {
           <p><strong>Demo accounts</strong></p>
           <p>Alice: <code>alice@demo.itse.test</code></p>
           <p>Bob: <code>bob@demo.itse.test</code></p>
-          <p>Password for both: <code>DemoPass123!</code></p>
+          <p>Staff: <code>staff@demo.itse.test</code></p>
+          <p>Password for all demo accounts: <code>DemoPass123!</code></p>
           <p>This is a local course demo, not a university identity provider.</p>
         </aside>
       </section>

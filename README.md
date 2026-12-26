@@ -26,10 +26,13 @@ Vite serves the frontend on http://127.0.0.1:5173 and proxies `/api` to the Expr
 
 ### Demo accounts
 
-| Student | Email | Password |
-| --- | --- | --- |
-| Alice | alice@demo.itse.test | DemoPass123! |
-| Bob | bob@demo.itse.test | DemoPass123! |
+| Account | Role | Email | Password |
+| --- | --- | --- | --- |
+| Alice | Student | alice@demo.itse.test | DemoPass123! |
+| Bob | Student | bob@demo.itse.test | DemoPass123! |
+| Morgan | Staff | staff@demo.itse.test | DemoPass123! |
+
+The staff account is added to an existing local database at the next start. Schema additions for roles and cancellation reasons are applied in place. A room name is unique regardless of letter case.
 
 The database is created and seeded on first start. To delete it and start again, run `npm run db:reset`. Stop the server before resetting.
 
@@ -41,10 +44,13 @@ The database is created and seeded on first start. To delete it and start again,
 - Rejects bookings for inactive or unknown rooms, invalid times, and overlaps. If the time is already taken, the form keeps what the student entered.
 - Lists the signed-in student's bookings, including cancelled ones.
 - Lets a student cancel their own booking after an inline confirmation. The record stays as cancelled and the time can be booked again.
+- Gives staff a separate workspace for adding and editing rooms, hiding or restoring rooms, scheduling maintenance closures and cancelling reservations with a required reason.
+- Cancels overlapping upcoming reservations when a room is taken offline or a maintenance window is created, and keeps the reason visible in the student's history.
+- Records staff writes in an append-only audit log. SQLite triggers reject direct update or delete attempts against audit rows, and room/maintenance checks prevent a new active booking from overlapping a closure.
 
 All times are entered and displayed in Europe/Oslo. The API stores UTC timestamps. A booking uses a half-open interval, so 10:00-11:00 and 11:00-12:00 can follow each other without overlapping. When Oslo clocks spring forward, a wall-clock time that does not exist is rejected instead of shifted. When clocks fall back, a repeated local time uses its earlier occurrence (UTC+02:00) and the confirmation says so.
 
-The overlap check is enforced in SQLite with immediate transactions and triggers. It does not rely only on a check in the browser or in a route handler.
+The overlap checks for bookings and maintenance are enforced in SQLite with immediate transactions and triggers. They do not rely only on a check in the browser or in a route handler. A staff account cannot create or cancel personal student bookings; student accounts receive `403` from `/api/staff/*`.
 
 Email reminders, university login and production deployment are not part of this version.
 
@@ -80,7 +86,7 @@ Every pushed branch, pull request targeting `main`, and manual run uses the [Ver
 
 1. `npm ci` installs the exact dependency tree from `package-lock.json`.
 2. `npm run typecheck` checks all TypeScript sources.
-3. `npm test -- --reporter=verbose` runs the API, concurrency, time-zone and React UI tests.
+3. `npm test -- --reporter=verbose` runs the API, staff workflow, concurrency, time-zone and React UI tests.
 4. `npm run build` creates both production bundles.
 5. A shell check confirms the client HTML, JavaScript and CSS assets and the compiled server entry exist and are non-empty.
 6. The `dist/` output is attached to the run as the `campus-rooms-build-<commit>` artifact for seven days.
@@ -94,7 +100,7 @@ src/
   client/
     App.tsx              page shell and navigation
     api.ts               fetch helper and Oslo time helpers
-    components/          login, rooms, booking form, bookings, help
+    components/          login, rooms, booking form, bookings, help, staff workspace
     styles.css
   server/
     index.ts             server startup
@@ -102,6 +108,7 @@ src/
     database.ts          schema, seed data and SQLite setup
 tests/
   api.test.ts            HTTP integration tests
+  staff.test.ts          roles, room maintenance, closures, staff cancellation and audit checks
   concurrency.test.ts    overlap checks with two app instances
   time.test.ts           Oslo time conversion and formatting
   ui.test.tsx            React workflows with a mocked fetch
