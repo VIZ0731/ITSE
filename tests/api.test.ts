@@ -70,7 +70,7 @@ describe('service and authentication', () => {
       .post('/api/auth/login')
       .send({ email: ALICE.email.toUpperCase(), password: DEMO_PASSWORD })
       .expect(200);
-    expect(login.body.student).toEqual({ id: ALICE.id, email: ALICE.email, fullName: ALICE.fullName });
+    expect(login.body.student).toEqual({ id: ALICE.id, email: ALICE.email, fullName: ALICE.fullName, role: 'student' });
     expect(login.body.student.password_hash).toBeUndefined();
     const cookie = String(login.headers['set-cookie']);
     expect(cookie).toMatch(/^itse_session=[a-f0-9]{64}/);

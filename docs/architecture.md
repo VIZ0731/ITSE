@@ -94,3 +94,11 @@ Tests are in `tests/`:
 - `ui.test.tsx` renders React components with Testing Library and mocked `fetch`. It covers login/logout, room errors, booking conflicts, pending submissions, cancellation, and the spring-gap and repeated-hour behaviour at form level.
 
 The UI tests do not check CSS or a real network. Before delivery the built app was also run in Microsoft Edge against the real Express API. That was one local browser, not a cross-browser or load test.
+
+## Staff workspace extension
+
+`students.role` separates learners from staff. `requireLearner` guards personal booking routes and `requireStaff` guards `/api/staff/*`; the browser uses the same role only to choose navigation. `StaffWorkspace.tsx` owns four local-state tabs for rooms, maintenance, reservations and audit, and reloads the staff views after a write.
+
+`room_closures` stores a room, half-open interval, required reason, creator and optional revocation. Triggers `bookings_no_closure_insert` and `bookings_no_closure_update` reject an active booking that intersects an unrevoked closure with `room_maintenance`. Closure creation and room deactivation run inside immediate transactions so cancelling affected bookings, writing their reason and appending audit records commit or roll back together. A cancelled row is retained; revocation never reopens it.
+
+`audit_events` keeps an actor snapshot, action, entity reference, plain summary and JSON details. Application transactions append rows, while `audit_events_no_update` and `audit_events_no_delete` block mutation through SQLite. The log is an operational history of staff writes, not a tamper-proof external ledger: a database owner could still drop triggers or restore a file. `tests/staff.test.ts` covers roles, room changes, closures, staff cancellation and immutability; the final local suite has 50 passing tests.

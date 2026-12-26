@@ -78,9 +78,15 @@ The project does not implement or claim:
 
 - a public deployment or a service running on a university server;
 - university SSO, registration, email verification, password reset or MFA;
-- room administration, payments, approvals, recurring bookings or email reminders;
+- payments, approvals, recurring bookings or email reminders;
 - load, soak or multi-browser testing;
 - CSRF tokens, rate limiting or production security headers;
 - a general time-zone policy outside the Europe/Oslo form. The Oslo spring gap and autumn repeated hour are handled and tested as described above, but arbitrary zones and offsets supplied by other API clients are outside this workflow.
 
 Those items were outside the scope of this local demo. SQLite, sample accounts and the seeded rooms are deliberate choices described in [architecture.md](architecture.md).
+
+## Staff workspace checks added 26 December 2026
+
+The staff extension passes typecheck, production client/server builds and 50 tests in five files: API 27, staff integration 7, concurrency 3, Oslo time 6 and React UI 7. The seven new integration cases use the real Express app and in-memory SQLite, not mocked repositories. They verify that staff cannot create personal bookings, students receive 403 from management routes, room validation and duplicate names, room deactivation cancelling only upcoming bookings, reasons retained in student history, audit immutability at the SQLite layer, maintenance cancellation and adjacent-interval rules, ended-window revocation refusal, idempotent staff cancellation and audit summaries/details.
+
+The compiled Express server was started against a fresh temporary database and returned `{"status":"ok"}` from `/api/health`; the headless-browser screenshot run was not executed after its permission request was declined. Therefore no claim is made here about a completed visual browser pass for the staff workspace. Its React component is covered by typecheck/build but not yet by a dedicated rendered UI test. Configuration, API examples and design notes are in [setup-guide.md](setup-guide.md), [api-contract.md](api-contract.md) and [architecture.md](architecture.md).

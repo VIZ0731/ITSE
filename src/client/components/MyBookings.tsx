@@ -79,6 +79,9 @@ export function MyBookings({ refreshKey }: Props) {
                   {formatOsloRange(booking.startsAt, booking.endsAt)}
                 </p>
                 <p className="room-location">{booking.roomLocation} (Europe/Oslo)</p>
+                {booking.status === 'cancelled' && booking.cancellationReason && (
+                  <p className="cancellation-reason">Cancelled by staff: {booking.cancellationReason}</p>
+                )}
               </div>
               {booking.status === 'active' && (
                 <div className="booking-action">

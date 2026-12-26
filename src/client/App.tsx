@@ -5,6 +5,7 @@ import { HelpPanel } from './components/HelpPanel';
 import { LoginScreen } from './components/LoginScreen';
 import { MyBookings } from './components/MyBookings';
 import { RoomCatalogue } from './components/RoomCatalogue';
+import { StaffWorkspace } from './components/StaffWorkspace';
 
 type AuthState = { status: 'loading' } | { status: 'anonymous' } | { status: 'error'; message: string } | { status: 'authenticated'; student: Student };
 
@@ -42,7 +43,10 @@ export default function App() {
 }
 
 function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: () => void }) {
-  const [view, setView] = useState<View>('rooms');
+  const isStaff = student.role === 'staff';
+  const navItems = isStaff ? [{ view: 'staff' as const, label: 'Staff workspace' }] : NAV_ITEMS;
+  const homeView: View = isStaff ? 'staff' : 'rooms';
+  const [view, setView] = useState<View>(homeView);
   const [menuOpen, setMenuOpen] = useState(false);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
@@ -66,8 +70,8 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
   }, []);
 
   useEffect(() => {
-    void loadRooms();
-  }, [loadRooms]);
+    if (!isStaff) void loadRooms();
+  }, [isStaff, loadRooms]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -100,7 +104,7 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-head">
-          <a className="brand-mark brand-sidebar" href="#main-content" onClick={(event) => { event.preventDefault(); navigate('rooms'); }}>
+          <a className="brand-mark brand-sidebar" href="#main-content" onClick={(event) => { event.preventDefault(); navigate(homeView); }}>
             Campus Rooms
           </a>
           <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}>
@@ -108,7 +112,7 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
           </button>
         </div>
         <nav id="primary-navigation" className={'primary-nav' + (menuOpen ? ' nav-open' : '')} aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <button key={item.view} type="button" className={'nav-item' + (view === item.view ? ' nav-item-active' : '')} aria-current={view === item.view ? 'page' : undefined} onClick={() => navigate(item.view)}>
               {item.label}
             </button>
@@ -126,10 +130,10 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
 
       <div className="content-column">
         <header className="topbar">
-          <p>Demo data: sample rooms and local student accounts.</p>
+          <p>{isStaff ? 'Staff tools: rooms, maintenance windows, reservations and audit log.' : 'Demo data: sample rooms and local student accounts.'}</p>
         </header>
         <main id="main-content" className="main-content" tabIndex={-1}>
-          {view === 'rooms' && (
+          {!isStaff && view === 'rooms' && (
             <>
               <RoomCatalogue rooms={rooms} loading={roomsLoading} error={roomsError} selectedRoomId={selectedRoomId} onRetry={() => void loadRooms()} onSelect={setSelectedRoomId} />
               {selectedRoomId && rooms.some((room) => room.id === selectedRoomId) && (
@@ -137,8 +141,9 @@ function Workspace({ student, onSignedOut }: { student: Student; onSignedOut: ()
               )}
             </>
           )}
-          {view === 'bookings' && <MyBookings refreshKey={bookingRefreshKey} />}
-          {view === 'help' && <HelpPanel />}
+          {!isStaff && view === 'bookings' && <MyBookings refreshKey={bookingRefreshKey} />}
+          {!isStaff && view === 'help' && <HelpPanel />}
+          {isStaff && <StaffWorkspace />}
         </main>
         <footer className="site-footer"><p>Campus Rooms - Introduction to Software Engineering course project</p><p>{student.email}</p></footer>
       </div>

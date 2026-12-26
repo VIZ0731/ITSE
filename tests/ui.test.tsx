@@ -8,7 +8,7 @@ import App from '../src/client/App';
 import { RoomCatalogue } from '../src/client/components/RoomCatalogue';
 import type { Booking, Room, Student } from '../src/client/api';
 
-const ALICE: Student = { id: 'student-alice', email: 'alice@demo.itse.test', fullName: 'Alice Andersen' };
+const ALICE: Student = { id: 'student-alice', email: 'alice@demo.itse.test', fullName: 'Alice Andersen', role: 'student' };
 const ROOM: Room = {
   id: 'room-fjord',
   name: 'Fjord Study Room',
