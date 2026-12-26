@@ -9,10 +9,10 @@ This page lists what was actually run. The app is a local course project; these 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` | Passed with no TypeScript errors |
-| `npm test` | 6 test files passed, 51 tests passed |
+| `npm test` | 7 test files passed, 54 tests passed |
 | `npm run build` | Typecheck, Vite client build and esbuild server build passed |
 
-The 51 tests are split as follows:
+The 54 tests are split as follows:
 
 - `tests/api.test.ts`: 27 tests for sign-in, sessions, room listing, booking validation, overlap responses, ownership, cancellation, history, explicit-offset transition instants and file persistence.
 - `tests/staff.test.ts`: 7 Express and SQLite integration tests for roles, room management, closures, staff cancellation and audit history.
@@ -20,12 +20,13 @@ The 51 tests are split as follows:
 - `tests/time.test.ts`: 6 tests for Oslo winter and summer conversion, invalid input, date formatting, rejection of the nonexistent spring time and selection of the earlier autumn occurrence.
 - `tests/ui.test.tsx`: 7 tests with Testing Library and a mocked `fetch`. They cover login and logout, room loading and error states, local time validation, a 409 response keeping the form values, disabled controls while submitting, creating and cancelling a booking, refreshing history, blocking a spring-gap submission, and showing the repeated-hour confirmation with the earlier UTC instant.
 - `tests/staff-ui.test.tsx`: 1 rendered staff workspace workflow using a stateful API stub. It covers adding and editing a room, taking a room offline, restoring it, scheduling maintenance, rejecting a spring DST gap before a request, staff cancellation with a reason, the student-visible reason and audit filtering.
+- `tests/session-hygiene.test.ts`: 3 tests for expired-session cleanup. A stale cookie removes all expired rows even for other accounts, a new login purges stale rows without revoking the replacement session, and reopening a file database removes rows left by the previous process.
 
 The UI tests run in jsdom with mocked network calls. They do not test CSS layout or real HTTP.
 
 ## Continuous integration
 
-The [Verify build workflow](../.github/workflows/verify.yml) repeats the three automated checks on Ubuntu using Node.js 24.22.3. It installs from the lockfile, then runs typecheck, all six test files and the production build as separate steps. After the build it checks that the client HTML, JavaScript and CSS assets and the compiled server entry are present and non-empty. The `dist/` directory is uploaded as a run artifact and expires after seven days.
+The [Verify build workflow](../.github/workflows/verify.yml) repeats the three automated checks on Ubuntu using Node.js 24.22.3. It installs from the lockfile, then runs typecheck, all seven test files and the production build as separate steps. After the build it checks that the client HTML, JavaScript and CSS assets and the compiled server entry are present and non-empty. The `dist/` directory is uploaded as a run artifact and expires after seven days.
 
 The workflow covers every pushed branch and pull requests to `main`. A green run therefore protects the same check matrix from fresh-machine setup, but still does not turn the mocked UI tests into a real browser or HTTP test.
 
@@ -89,7 +90,11 @@ Those items were outside the scope of this local demo. SQLite, sample accounts a
 
 ## Staff workspace checks added 26 December 2026
 
-The staff extension passes typecheck, production client/server builds and 51 tests in six files: API 27, staff integration 7, concurrency 3, Oslo time 6, student UI 7 and staff UI 1. The seven integration cases use the real Express app and in-memory SQLite, not mocked repositories. They verify that staff cannot create personal bookings, students receive 403 from management routes, room validation and duplicate names, room deactivation cancelling only upcoming bookings, reasons retained in student history, audit immutability at the SQLite layer, maintenance cancellation and adjacent-interval rules, ended-window revocation refusal, idempotent staff cancellation and audit summaries/details. The rendered staff UI case drives the component through a stateful fetch stub; it protects interaction and disabled states but still does not exercise real HTTP or CSS.
+The staff extension passes typecheck, production client/server builds and 54 tests in seven files: API 27, staff integration 7, concurrency 3, Oslo time 6, student UI 7, staff UI 1 and session hygiene 3. The seven integration cases use the real Express app and in-memory SQLite, not mocked repositories. They verify that staff cannot create personal bookings, students receive 403 from management routes, room validation and duplicate names, room deactivation cancelling only upcoming bookings, reasons retained in student history, audit immutability at the SQLite layer, maintenance cancellation and adjacent-interval rules, ended-window revocation refusal, idempotent staff cancellation and audit summaries/details. The rendered staff UI case drives the component through a stateful fetch stub; it protects interaction and disabled states but still does not exercise real HTTP or CSS.
+
+### Expired-session hygiene
+
+Sessions are valid only while `expires_at > now`. `deleteExpiredSessions()` removes rows with `expires_at <= now`. The sweep runs when the app opens a database, on login inside `createSession`, and during every `findStudentBySession` lookup. The last case means presenting any stale cookie also removes unrelated expired rows. Invalidating one expired row does not touch an unexpired row for another account, and opening an existing file database clears rows left behind by a previous process. Rows for accounts that never return and never cause another lookup are not removed until the next startup, login or authenticated lookup; there is no background timer.
 
 ### Real Edge visual smoke check
 

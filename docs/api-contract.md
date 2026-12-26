@@ -27,6 +27,8 @@ Protected endpoints require a valid, unexpired session:
 
 Missing, unknown, or expired sessions return `401 unauthenticated`.
 
+Expired session rows are deleted during database open, login, and authenticated lookup. Presenting a stale cookie also clears other expired rows; unexpired sessions are left untouched.
+
 ## Shared object shapes
 
 ### Student

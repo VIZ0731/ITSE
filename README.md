@@ -113,6 +113,7 @@ tests/
   time.test.ts           Oslo time conversion and formatting
   ui.test.tsx            student React workflows with a mocked fetch
   staff-ui.test.tsx      rendered staff workflow with a stateful API stub
+  session-hygiene.test.ts expired-session row cleanup
 docs/
   architecture.md        components, data model and booking rules
   api-contract.md        endpoints and response formats
